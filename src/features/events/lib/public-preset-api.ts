@@ -159,3 +159,83 @@ export async function unpublishPreset(id: string, manageKey: string): Promise<vo
 export async function reportPreset(id: string): Promise<void> {
   await callLibrary(`/api/event-presets/${id}/report`, jsonRequest("POST", {}));
 }
+
+/**
+ * Adopts a listed preset into an event: the server returns a copy (marked
+ * with `sourcePublicId`) and counts the use once per event. Needs the
+ * event's edit key; the caller adds the copy to the event under a new id.
+ */
+export async function adoptPublicPreset(
+  code: string,
+  editKey: string,
+  presetId: string,
+): Promise<{ preset: Preset; counted: boolean }> {
+  const body = await callLibrary(
+    `/api/events/${code}/adopt-preset`,
+    jsonRequest("POST", { editKey, presetId }),
+  );
+  const preset = parsePreset(body.preset);
+  if (!preset) throw unexpected();
+  return { preset, counted: body.counted === true };
+}
+
+// Moderation (`/api/event-presets/admin`).
+// The admin key goes in the request body only, like every key here.
+
+/** A preset as the moderation page lists it: its list fields and how many distinct people reported it. */
+export interface ReviewEntry extends PublicPresetSummary {
+  reports: number;
+}
+
+/**
+ * A moderation entry. A hidden preset with broken metadata comes back with an
+ * empty name on purpose, so it can still be reviewed; it gets a placeholder
+ * here rather than being dropped like a malformed library entry.
+ */
+function parseReviewEntry(value: unknown): ReviewEntry | null {
+  if (!isRecord(value) || !isCount(value.reports)) return null;
+  const named =
+    typeof value.name === "string" && value.name ? value : { ...value, name: "(no name)" };
+  const summary = parseSummary(named);
+  return summary ? { ...summary, reports: value.reports } : null;
+}
+
+function callAdmin(adminKey: string, action: string, id?: string) {
+  return callLibrary(
+    "/api/event-presets/admin",
+    jsonRequest("POST", id === undefined ? { adminKey, action } : { adminKey, action, id }),
+  );
+}
+
+/** The presets hidden from the library (after reports, or by an admin), waiting for review. */
+export async function adminListHidden(adminKey: string): Promise<ReviewEntry[]> {
+  const body = await callAdmin(adminKey, "list");
+  const list = Array.isArray(body.hidden) ? body.hidden : [];
+  return list.map(parseReviewEntry).filter((entry): entry is ReviewEntry => entry !== null);
+}
+
+/** Any published preset, listed or hidden, for review. Its content is `null` when the room holds nothing usable. */
+export async function adminViewPreset(
+  adminKey: string,
+  id: string,
+): Promise<{ entry: ReviewEntry; status: PublicPresetStatus; preset: Preset | null }> {
+  const body = await callAdmin(adminKey, "view", id);
+  const entry = parseReviewEntry(body);
+  if (!entry || (body.status !== "listed" && body.status !== "hidden")) throw unexpected();
+  const preset = parsePreset(body.preset);
+  return { entry, status: body.status, preset: preset ? { ...preset, id } : null };
+}
+
+/** Hides a preset from the library, or lists it again (which also clears its reports). */
+export async function adminSetStatus(
+  adminKey: string,
+  id: string,
+  action: "hide" | "restore",
+): Promise<void> {
+  await callAdmin(adminKey, action, id);
+}
+
+/** Deletes a published preset for good. Events that adopted it keep their copies. */
+export async function adminDeletePreset(adminKey: string, id: string): Promise<void> {
+  await callAdmin(adminKey, "delete", id);
+}

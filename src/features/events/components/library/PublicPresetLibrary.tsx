@@ -1,14 +1,12 @@
 "use client";
 
-import { useDeferredValue, useId, useState } from "react";
-
 import { TransitionLink } from "@/shared/ui/transition-link/TransitionLink";
 
 import { usePublicPresets } from "../../hooks/use-public-presets";
 import { publicPresetPath, type PublicPresetSummary } from "../../lib/public-presets";
-import { INPUT_CLASS, LABEL_CLASS } from "../event-ui";
 
 import { rulesLabel, usesLabel } from "./library-ui";
+import { PresetSearchField, usePresetNameSearch } from "./PresetSearch";
 
 /** One preset in a library list: its name, linking to its page, with its use and rule counts. */
 export function PublicPresetRow({ preset }: { preset: PublicPresetSummary }) {
@@ -30,18 +28,10 @@ export function PublicPresetRow({ preset }: { preset: PublicPresetSummary }) {
 /**
  * The public preset library: every listed preset, most used first (the
  * server's ranking: events that used it, then name), with a name search.
- * The whole list arrives in one cached response, so searching filters it
- * here rather than asking the server again.
  */
 export function PublicPresetLibrary() {
   const { data, isPending, isError } = usePublicPresets();
-  const [query, setQuery] = useState("");
-  const deferredQuery = useDeferredValue(query);
-  const searchId = useId();
-  const needle = deferredQuery.trim().toLocaleLowerCase();
-  const shown = needle
-    ? (data ?? []).filter((preset) => preset.name.toLocaleLowerCase().includes(needle))
-    : (data ?? []);
+  const { query, setQuery, shown } = usePresetNameSearch(data);
 
   return (
     <div className="flex flex-col gap-6">
@@ -50,7 +40,8 @@ export function PublicPresetLibrary() {
         <p className="text-muted-foreground max-w-3xl">
           Role presets other organizers chose to share: gear rules like &quot;bolt-action rifles
           only, no body armor&quot;. Open one to check a kit against it or save a copy to My
-          presets. The most used are at the top.
+          presets, or start a role from one on your event&apos;s Presets tab. The most used are at
+          the top.
         </p>
         <p className="text-muted-foreground max-w-3xl text-sm">
           To share your own, open it in{" "}
@@ -61,20 +52,7 @@ export function PublicPresetLibrary() {
         </p>
       </header>
 
-      <div className="flex max-w-md flex-col gap-1">
-        <label htmlFor={searchId} className={LABEL_CLASS}>
-          Search presets
-        </label>
-        <input
-          id={searchId}
-          type="search"
-          className={INPUT_CLASS}
-          value={query}
-          onChange={(event) => {
-            setQuery(event.target.value);
-          }}
-        />
-      </div>
+      <PresetSearchField value={query} onChange={setQuery} />
 
       <LibraryResults
         isPending={isPending}

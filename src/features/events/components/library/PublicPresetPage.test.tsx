@@ -182,6 +182,9 @@ describe("PublicPresetPage", () => {
       expect(push).toHaveBeenCalledWith("/resources/events/presets");
     });
     expect(storedKeys()).toEqual([]);
+    // No public read after unpublishing: a stale CDN copy would bring the preset back on screen.
+    const calls = fetchMock.mock.calls.map(([, init]) => init?.method ?? "GET");
+    expect(calls.slice(calls.indexOf("DELETE") + 1)).not.toContain("GET");
     const removal = fetchMock.mock.calls.find(([, init]) => init?.method === "DELETE");
     expect(bodyOf(removal?.[1])).toEqual({ manageKey: MANAGE_KEY });
   });

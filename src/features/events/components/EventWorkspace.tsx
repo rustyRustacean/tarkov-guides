@@ -91,7 +91,11 @@ export function EventWorkspace({
           <AdjustmentsPanel doc={doc} {...(editor ? { editor } : {})} />
         </TabsContent>
         <TabsContent value="presets" className="pt-4">
-          <PresetsPanel doc={doc} code={code} {...(editor ? { editor } : {})} />
+          <PresetsPanel
+            doc={doc}
+            code={code}
+            {...(editing ? { editor: editing.editor, editKey: editing.editKey } : {})}
+          />
         </TabsContent>
         {editing && (
           <>

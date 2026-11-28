@@ -8,3 +8,8 @@ export function usesLabel(uses: number): string {
 export function rulesLabel(rules: number): string {
   return `${String(rules)} ${rules === 1 ? "rule" : "rules"}`;
 }
+
+/** "3 reports". */
+export function reportsLabel(reports: number): string {
+  return `${String(reports)} ${reports === 1 ? "report" : "reports"}`;
+}

@@ -1,6 +1,6 @@
 ---
 title: Events
-description: The Event Scoreboard, a live tournament scoreboard with view, edit and stream overlay links, role presets with gear rules, and a kit checker.
+description: The Event Scoreboard, a live tournament scoreboard with view, edit and stream overlay links, role presets with gear rules, a kit checker, and a public preset library.
 ---
 
 `/resources/events` runs community events and tournaments. An organizer creates an event, adds teams, and scores raids; everyone else follows a view link that refreshes on its own. It replaced a hand-built spreadsheet (a Raid Log, a Settings tab of point values and an auto-sorted Leaderboard), and its scoring reproduces that sheet exactly: `scoring.test.ts` checks every row and the final standings of a real event.
@@ -9,15 +9,18 @@ It's listed on the Resources hub like any hosted item, but its code lives in its
 
 ## Pages
 
-| Path | What it is |
-| --- | --- |
-| `/resources/events` | Landing: create an event, import a JSON export as a new event, and "Your events" (the events this browser holds edit keys for) |
-| `/resources/events/new` | The create form: name, modes, team size, raids, how modes are ranked, optional team names |
-| `/resources/events/<code>` | The event. Without an edit key it's the view-only scoreboard; with one it's the editor |
-| `/resources/events/<code>/overlay` | A compact leaderboard on a transparent page for an OBS browser source. `?mode=` picks a board, `?top=` limits the rows |
-| `/resources/events/<code>/kit?role=<id>` | The kit checker for one of the event's role presets. `#k=` carries a kit |
-| `/resources/events/kit` | The kit checker for a preset shared on its own. `#p=` carries the preset, `#k=` the kit |
-| `/resources/events/my-presets/edit` | Edit a preset saved in this browser (`?id=`), or make a new one |
+| Path                                     | What it is                                                                                                                                                                                            |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/resources/events`                      | Landing: create an event, import a JSON export as a new event, "Your events" (the events this browser holds edit keys for), My presets, "Your published presets", and the library's most used presets |
+| `/resources/events/new`                  | The create form: name, modes, team size, raids, how modes are ranked, optional team names                                                                                                             |
+| `/resources/events/<code>`               | The event. Without an edit key it's the view-only scoreboard; with one it's the editor                                                                                                                |
+| `/resources/events/<code>/overlay`       | A compact leaderboard on a transparent page for an OBS browser source. `?mode=` picks a board, `?top=` limits the rows                                                                                |
+| `/resources/events/<code>/kit?role=<id>` | The kit checker for one of the event's role presets. `#k=` carries a kit                                                                                                                              |
+| `/resources/events/kit`                  | The kit checker for a preset shared on its own. `#p=` carries the preset, `#k=` the kit                                                                                                               |
+| `/resources/events/my-presets/edit`      | Edit a preset saved in this browser (`?id=`), or make a new one                                                                                                                                       |
+| `/resources/events/presets`              | The public preset library: every listed preset, most used first, with a name search. The only events page search engines index                                                                        |
+| `/resources/events/presets/<id>`         | One public preset. `#manage=` carries its owner's manage key. Not indexed: its text is written by strangers                                                                                           |
+| `/resources/events/admin`                | Moderation: the admin key is typed into the page. Not indexed                                                                                                                                         |
 
 The event page has Leaderboard, Raid log, Teams, Adjustments and Presets tabs for everyone, plus Scoring, Activity and Share for editors. Viewers and editors render the same components; viewers just get no controls.
 
@@ -48,7 +51,7 @@ Each event is a Liveblocks room, `events:<code>` (Architecture, "Persistence"). 
 
 ## Role presets
 
-A preset is a named set of gear rules for a role, e.g. a duo where one player is the bolt-action specialist and the other the DMR specialist. An event keeps its presets in the room (the `presets` map); editors make them on the Presets tab and give each player a role on the Teams tab. Presets can also live in this browser ("My presets", `lib/my-presets-storage.ts`), to reuse in later events or share on their own. Nothing is published anywhere: the public library is the next stage, and it will only list a preset its owner chooses to publish.
+A preset is a named set of gear rules for a role, e.g. a duo where one player is the bolt-action specialist and the other the DMR specialist. An event keeps its presets in the room (the `presets` map); editors make them on the Presets tab and give each player a role on the Teams tab. Presets can also live in this browser ("My presets", `lib/my-presets-storage.ts`), to reuse in later events or share on their own. Nothing goes public unless its owner presses Publish (see "Public preset library").
 
 Rules (`types.ts`, checked by `checkKit` in `lib/presets.ts`) name a target, either a whole category or one item:
 
@@ -76,6 +79,31 @@ A kit is gear slots (primary, secondary, holster, melee, headwear, headset, face
 
 Kits are never stored. The kit rides in the URL fragment, packed by `lib/share-codec.ts` (JSON, deflated with the browser's own `CompressionStream`, base64url, behind a version prefix), and the address bar is updated as you build, so the page's URL is always the kit link. A standalone link packs the preset too. Unpacking caps the input and output sizes, and the result goes through `parseKit` and `parsePreset` like anything untrusted. A typical kit link is a few hundred characters.
 
+## Public preset library
+
+Organizers can share role presets with everyone. It's opt-in: creating an event, saving a preset or adopting one never lists anything; only Publish does.
+
+- **Storage.** Each published preset is its own Liveblocks room, `preset:<id>` (Architecture, "Persistence"). No client is ever given a token for one, so only the `/api/event-presets` routes read or write it. Room metadata holds what the list needs (name, rule count, uses, status, the manage key's hash), so the list is one metadata query with no storage reads; storage holds only the preset.
+- **Publishing.** Publish on a My presets entry or an event's role preset opens `PublishPresetDialog`, which previews exactly what goes public. Before anything is sent it runs `preparePresetForPublishing` (`lib/publish-check.ts`): the same function the publish and update routes run, which re-validates the preset, needs at least one rule, drops `sourcePublicId`, and runs the profanity filter (`lib/moderation.ts`, Tech Stack, "obscenity") over the name, description and every note. The dialog loads that module only when it opens, so the filter stays out of other pages. Publishing the same local preset again offers "Update published copy" instead of a second listing: "Your published presets" remembers which local preset each came from (`event:<code>:<id>` for an event's role preset, since an imported copy of an event keeps its preset ids).
+- **Manage links.** Publishing returns a manage key once, and only its SHA-256 is kept, like an event's edit key. The dialog shows the manage link (`#manage=`) with a warning, and this browser remembers it ("Your published presets", `lib/my-published-presets-storage.ts`). The owner panel on the preset's page offers the link again. Opening a manage link checks the key against the owner view before storing it, then strips it from the address bar, so a wrong link can't replace a key that works. Owners read through `POST /api/event-presets/<id>` (never the CDN-cached `GET`), which also works while the preset is hidden. They can edit (through the same dialog and check, then `PUT`) or unpublish (`DELETE`); events that adopted it keep their copies.
+- **Ranking.** Most used first, then by name. "Start from the public library" on an event's Presets tab calls `/api/events/<code>/adopt-preset` with the event's edit key: it returns a copy marked with `sourcePublicId` (which the editor adds under a fresh id) and counts one use per event, remembered as an `adopted:<presetId>` flag in the event room's metadata (at most 40), so adopting, removing and adopting again never counts twice. Adopting reads Liveblocks directly, never the cache, so a hidden preset can't be adopted.
+- **Reports.** Anyone can report a listed preset (same-origin JSON only). Reporters are told apart by an HMAC of their IP under `EVENTS_REPORT_SECRET`, a secret Liveblocks never holds; the third distinct reporter hides the preset. The answer is the same whether or not a report changed anything. Without the secret, reporting is off (503).
+- **Moderation.** `/resources/events/admin` takes `EVENTS_ADMIN_KEY` (at least 32 characters; without it every admin call is refused) typed into the page and held only in component state, sent in request bodies and never in a URL or storage. It lists hidden presets with their report counts, looks up any preset by link or id, and can hide, restore (which clears the reports) or delete one.
+- **Caching.** The list is cached at the CDN for 30 seconds plus 30 stale, a preset's page for 15 plus 15. Hidden presets answer 404 on every public route, the same as missing ones.
+
+### Accepted risks
+
+These are known and accepted; each is a deliberate tradeoff, recorded here because the security audit file is local only.
+
+- **Three IPs can hide a preset.** Reports count distinct IPs, so anyone with three addresses can hide one. That's why hiding is reversible and never deletes anything: an admin restores it.
+- **Reporters are only as distinct as their IPs.** `clientIpFrom` trusts `X-Forwarded-For`, which Vercel sets itself. On any other host the proxy in front must overwrite that header, or one person could fake three reporters.
+- **Concurrent reports can be lost.** Two reports at the same moment can overwrite each other's metadata write (Liveblocks has no compare-and-set); the lost reporter simply counts on a later report.
+- **Use counts can be inflated.** Counting needs an edit key, but anyone can create events, so someone determined can raise a preset's rank. The two metadata writes aren't atomic either: two editors of one event adopting the same preset at the same moment, or a retry after a failed flag write, can count twice, and two events adopting at once can lose one increment. The count only orders the list.
+- **Up to about a minute of staleness.** Hiding, unpublishing or deleting can't purge the CDN, so a removed preset can stay in the cached list for up to 60 seconds and on its cached page for up to 30. Adopting is never affected.
+- **Updates are two writes.** `PUT` writes the preset and its list metadata separately. If one fails the owner sees an error; saving again brings the list's name back in line.
+- **The filter has gaps.** Words split into chunks of two or more letters (`sh it`) and masks of three or more asterisks pass the filter, on purpose, since catching them would block ordinary text. Reports cover these.
+- **The list reads at most 2,000 rooms.** Liveblocks can't sort by metadata and returns newest first, so past that the oldest presets drop off the list whatever their rank. Far beyond today's size; past it the ranking would need its own index.
+
 ## Overlay
 
 The overlay route is "chromeless" (`shared/ui/lib/chromeless-routes.ts`): the root layout drops the header, banners and footer, and the page background is transparent while `EventOverlay` is mounted (`html[data-chromeless]` in `globals.css`). Text has a dark outline so it reads over game footage.
@@ -83,13 +111,11 @@ The overlay route is "chromeless" (`shared/ui/lib/chromeless-routes.ts`): the ro
 ## Where things live
 
 - `types.ts`: the stored shapes, plain JSON throughout.
-- `lib/`: `scoring.ts`, `event-schema.ts`, `defaults.ts`, `event-code.ts` (codes, room ids, link paths), `export.ts`, `my-events-storage.ts`, `create-event.ts`; for presets, `presets.ts`, `preset-schema.ts`, `kit-slots.ts`, `kit-links.ts`, `share-codec.ts` and `my-presets-storage.ts`.
+- `lib/`: `scoring.ts`, `event-schema.ts`, `defaults.ts`, `event-code.ts` (codes, room ids, link paths), `export.ts`, `my-events-storage.ts`, `create-event.ts`; for presets, `presets.ts`, `preset-schema.ts`, `kit-slots.ts`, `kit-links.ts`, `share-codec.ts` and `my-presets-storage.ts`; for the public library, `public-presets.ts` (ids, links, ranking), `public-preset-api.ts` (the browser's calls), `publish-check.ts`, `moderation.ts` and `my-published-presets-storage.ts`. The browser-saved lists share `local-storage-store.ts`.
+- `components/library/`: the library, preset page and owner panel, `PublishPresetDialog`, `ReportPresetButton`, `PublicLibraryPicker` (the Presets tab's "Start from the public library") and `EventsAdminPanel`. `hooks/use-public-presets.ts` holds their queries, kept out of the persisted cache and never keyed by a manage key.
 - `catalog/`: the item catalog's types, builder, lookup index (`catalog-index.ts`) and `useItemCatalog`.
 - `components/presets/`: the preset editor and summary, the category tree picker, the kit builder and the kit check pages.
 - `room/`: the Liveblocks client and room provider (`event-room.tsx`), the storage layout (`event-storage.ts`), and `use-event-editor.ts` (the live document plus every edit).
 - `hooks/use-event-snapshot.ts`: the viewers' polling query, kept out of the persisted query cache (`meta: { persist: false }`).
-- `src/app/api/events/`: create, token, snapshot and delete routes; `lib/event-keys.ts` generates and checks codes and keys. `src/app/api/item-catalog/`: the catalog route.
-
-## Planned
-
-A public preset library: an owner can choose to publish a preset, organizers can pick published ones when setting up an event, and the list ranks them by how many events used each. Names go through a profanity filter, and published presets can be reported, edited or removed by their owner, and removed by an admin.
+- `src/app/api/events/`: create, token, snapshot, delete and adopt-preset routes; `lib/event-keys.ts` generates and checks codes and keys. `src/app/api/event-presets/`: list and publish, one preset's read, owner view, update and unpublish, report, and admin; `lib/preset-rooms.ts` holds their shared room helpers. `src/app/api/item-catalog/`: the catalog route.
+- Environment: `EVENTS_ADMIN_KEY` and `EVENTS_REPORT_SECRET` (both 32+ characters, different values; see `.env.example`).

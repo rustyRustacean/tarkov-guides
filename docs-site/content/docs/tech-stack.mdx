@@ -70,7 +70,7 @@ Powers `features/events/lib/moderation.ts`, which the publish and update routes 
 
 ### `useSyncExternalStore`
 
-Not a package, a built-in React pattern used as the house answer for state whose source of truth lives outside React: the active-theme DOM attribute and browser-capability checks. It gives a safe SSR snapshot with no hydration mismatch and no `useState`-plus-`useEffect` resync (a pattern this project's lint rules reject anyway). Reach for it whenever the truth lives in the DOM or browser, not in React state.
+Not a package, a built-in React pattern used as the house answer for state whose source of truth lives outside React: the active-theme DOM attribute and browser-capability checks. It gives a safe SSR snapshot with no hydration mismatch and no `useState`-plus-`useEffect` resync (a pattern this project's lint rules reject anyway). Reach for it whenever the truth lives in the DOM or browser, not in React state. The Event Scoreboard's browser-saved lists (Your events, My presets, Your published presets) read `localStorage` this way through one helper, `features/events/lib/local-storage-store.ts`, which adds an in-memory copy for when storage is blocked and follows other tabs' writes.
 
 ## Content
 

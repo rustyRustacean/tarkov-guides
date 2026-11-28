@@ -277,8 +277,8 @@ function LibraryTeaser() {
         </Button>
       </div>
       <p className="text-muted-foreground text-sm">
-        Role presets other organizers shared, most used first. Open one to check a kit against it or
-        save a copy to My presets.
+        Role presets other organizers shared, most used first. Open one to check a kit against it,
+        save a copy to My presets, or start a role from one on your event&apos;s Presets tab.
       </p>
       {top.length > 0 && (
         <ul className="border-border divide-border divide-y rounded-lg border">

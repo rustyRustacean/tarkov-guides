@@ -2,6 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { forgetPublishedPreset, parsePublishedPresets } from "./my-published-presets-storage";
 import {
+  adminListHidden,
+  adminViewPreset,
+  adoptPublicPreset,
   fetchPublicPreset,
   fetchPublicPresets,
   publishPreset,
@@ -166,5 +169,53 @@ describe("public-preset-api", () => {
     reply(404, { error: "not-found", reason: "This preset isn't in the library." });
     const failure = await fetchPublicPreset(ID).catch((error: unknown) => error);
     expect(failure).toMatchObject({ notFound: true });
+  });
+
+  it("adopts a preset with the edit key in the body, keeping where it came from", async () => {
+    const editKey = "E".repeat(43);
+    reply(200, { preset: { ...PRESET, id: ID, sourcePublicId: ID }, counted: true });
+    const { preset, counted } = await adoptPublicPreset("bcdefghjkm", editKey, ID);
+    expect(counted).toBe(true);
+    expect(preset.sourcePublicId).toBe(ID);
+    const { url, init } = lastRequest();
+    expect(url).toBe("/api/events/bcdefghjkm/adopt-preset");
+    expect(url).not.toContain(editKey);
+    expect(bodyOf(init)).toEqual({ editKey, presetId: ID });
+  });
+
+  it("sends admin actions with the key in the body, never the URL", async () => {
+    const adminKey = "A".repeat(40);
+    reply(200, {
+      hidden: [
+        { id: ID, name: "Bolt only", uses: 1, rules: 1, publishedAt: 1, reports: 3 },
+        { id: "bad", name: "x", uses: 1, rules: 1, publishedAt: 1, reports: 1 },
+        // Broken metadata still shows up for review, under a placeholder name.
+        { id: "bcdefghjkm", name: "", uses: 0, rules: 0, publishedAt: 0, reports: 3 },
+      ],
+    });
+    await expect(adminListHidden(adminKey)).resolves.toEqual([
+      { id: ID, name: "Bolt only", uses: 1, rules: 1, publishedAt: 1, reports: 3 },
+      { id: "bcdefghjkm", name: "(no name)", uses: 0, rules: 0, publishedAt: 0, reports: 3 },
+    ]);
+    const { url, init } = lastRequest();
+    expect(url).toBe("/api/event-presets/admin");
+    expect(bodyOf(init)).toEqual({ adminKey, action: "list" });
+  });
+
+  it("reviews a preset whose metadata lost its name", async () => {
+    reply(200, {
+      id: ID,
+      name: "",
+      uses: 0,
+      rules: 1,
+      publishedAt: 0,
+      reports: 3,
+      status: "hidden",
+      preset: { ...PRESET, id: ID },
+    });
+    const review = await adminViewPreset("A".repeat(40), ID);
+    expect(review.entry.name).toBe("(no name)");
+    expect(review.status).toBe("hidden");
+    expect(review.preset?.rules).toHaveLength(1);
   });
 });

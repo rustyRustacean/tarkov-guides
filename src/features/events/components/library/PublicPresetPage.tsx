@@ -121,8 +121,11 @@ export function PublicPresetPage({ id }: { id: string }) {
   useManageLinkFromHash(id);
   const manageKey = usePublishedPresetKey(id);
   const owner = useOwnedPreset(id, manageKey);
+  // Set while unpublishing: the key is forgotten before the page leaves, and the
+  // public read (CDN cached, so maybe stale) mustn't bring the preset back meanwhile.
+  const [leaving, setLeaving] = useState(false);
   // The owner view carries everything the public read does, so owners skip it unless theirs fails.
-  const visitor = usePublicPreset(id, manageKey === null || owner.isError);
+  const visitor = usePublicPreset(id, !leaving && (manageKey === null || owner.isError));
   const { index, isPending: catalogPending } = useItemCatalog();
   const names = useNamer(index);
 
@@ -134,6 +137,8 @@ export function PublicPresetPage({ id }: { id: string }) {
   const data = owner.data ?? visitor.data;
 
   if (!data) {
+    if (leaving)
+      return <p className="text-muted-foreground">Unpublished. Back to the library...</p>;
     if (visitor.isPending || (manageKey !== null && owner.isPending)) {
       return <p className="text-muted-foreground">Loading preset...</p>;
     }
@@ -186,7 +191,14 @@ export function PublicPresetPage({ id }: { id: string }) {
       </Card>
 
       {owner.data && manageKey && (
-        <OwnerPanel id={id} manageKey={manageKey} preset={preset} index={index} names={names} />
+        <OwnerPanel
+          id={id}
+          manageKey={manageKey}
+          preset={preset}
+          index={index}
+          names={names}
+          onLeavingChange={setLeaving}
+        />
       )}
     </div>
   );
@@ -229,12 +241,14 @@ function OwnerPanel({
   preset,
   index,
   names,
+  onLeavingChange,
 }: {
   id: string;
   manageKey: string;
   preset: Preset;
   index: CatalogIndex | null;
   names: ReturnType<typeof useNamer>;
+  onLeavingChange: (leaving: boolean) => void;
 }) {
   const router = useRouter();
   const cache = usePublicPresetCache(id);
@@ -245,6 +259,7 @@ function OwnerPanel({
 
   const unpublish = async () => {
     setUnpublishing(true);
+    onLeavingChange(true);
     try {
       await unpublishPreset(id, manageKey);
       toast({ message: `Unpublished ${preset.name}` });
@@ -255,6 +270,7 @@ function OwnerPanel({
         message: failure instanceof Error ? failure.message : "Couldn't unpublish. Try again.",
       });
       setUnpublishing(false);
+      onLeavingChange(false);
     }
   };
 
