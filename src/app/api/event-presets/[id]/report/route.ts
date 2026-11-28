@@ -33,8 +33,9 @@ interface Context {
  *   `EVENTS_REPORT_SECRET`, a secret Liveblocks never holds, so the room's
  *   metadata can't be turned back into IPs. Without that secret, reporting
  *   is off (503) rather than keyed with something guessable.
- * - The answer is the same whether or not anything changed, so reporting
- *   reveals nothing about the count.
+ * - The answer is the same whether or not this report changed anything, so
+ *   reporting reveals nothing about the count. A preset that's no longer
+ *   listed answers 404, which says no more than its public page does.
  * - Reporters are only as distinct as their IPs: `clientIpFrom` trusts
  *   `X-Forwarded-For`, which Vercel sets itself; on any other host, the
  *   proxy in front must overwrite it, or one person could fake three.

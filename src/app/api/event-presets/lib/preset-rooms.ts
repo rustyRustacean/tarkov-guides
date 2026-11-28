@@ -217,6 +217,9 @@ export function preparePresetForPublishing(raw: unknown, id: string): PreparedPr
       },
     };
   }
+  // A published preset is its own source: an adopted copy being republished
+  // must not point at the preset it came from.
+  delete preset.sourcePublicId;
   const blocked = findBlockedPresetText(preset);
   if (blocked) {
     return {

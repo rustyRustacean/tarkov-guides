@@ -16,10 +16,18 @@ interface Bucket {
 
 const buckets = new Map<string, Bucket>();
 
-/** Past this many tracked keys, expired windows are swept so a long-lived instance doesn't grow forever. */
+/**
+ * Past this many tracked keys, expired windows are swept so a long-lived
+ * instance doesn't grow forever; at most once a minute, so a burst of new
+ * callers doesn't turn every request into a scan that frees nothing.
+ */
 const SWEEP_ABOVE = 10_000;
+const SWEEP_EVERY_MS = 60_000;
+let lastSweep = -Infinity;
 
 function sweepExpired(now: number): void {
+  if (now - lastSweep < SWEEP_EVERY_MS) return;
+  lastSweep = now;
   for (const [key, bucket] of buckets) {
     if (now >= bucket.resetAt) buckets.delete(key);
   }

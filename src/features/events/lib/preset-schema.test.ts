@@ -58,6 +58,20 @@ describe("parsePreset", () => {
   it("rejects a preset with no name", () => {
     expect(parsePreset({ id: "p", name: " ", rules: [] })).toBeNull();
   });
+
+  it("keeps a valid sourcePublicId, the public preset a copy came from", () => {
+    expect(parsePreset({ id: "p", name: "Kit", sourcePublicId: "abcdefghjk" })).toMatchObject({
+      sourcePublicId: "abcdefghjk",
+    });
+  });
+
+  it("drops a malformed sourcePublicId but keeps the preset", () => {
+    for (const sourcePublicId of ["ABCDEFGHJK", "short", 42, null]) {
+      const preset = parsePreset({ id: "p", name: "Kit", sourcePublicId });
+      expect(preset).not.toBeNull();
+      expect(preset).not.toHaveProperty("sourcePublicId");
+    }
+  });
 });
 
 describe("parseKit", () => {

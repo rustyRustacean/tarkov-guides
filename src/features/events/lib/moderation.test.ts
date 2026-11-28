@@ -101,6 +101,12 @@ describe("containsBlockedText", () => {
     }
   });
 
+  it("passes lists of single letters set apart by commas", () => {
+    for (const text of ["Allowed tiers: A, S, S", "grades: S, H, I, T", "A; S; S"]) {
+      expect(containsBlockedText(text), text).toBe(false);
+    }
+  });
+
   it("passes asterisks that mask nothing blocked", () => {
     for (const text of ["5* rated kit", "Rated 4*", "B*ss", "**Important**", "M4A1*"]) {
       expect(containsBlockedText(text), text).toBe(false);
@@ -164,6 +170,11 @@ describe("findBlockedPresetText", () => {
       field: "note",
       ruleId: "r2",
     });
+  });
+
+  it("doesn't spend the masking budget on arithmetic", () => {
+    const sums = Array.from({ length: 40 }, (_, i) => `${String(i)}*3`).join(" ");
+    expect(findBlockedPresetText(preset({ description: sums }))).toBeNull();
   });
 
   it("explains which field to change", () => {

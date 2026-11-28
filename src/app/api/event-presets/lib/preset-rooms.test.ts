@@ -96,6 +96,11 @@ describe("preparePresetForPublishing", () => {
     expect(result).toMatchObject({ ok: true, preset: { id: ID } });
   });
 
+  it("drops sourcePublicId, so a republished copy doesn't point at its original", () => {
+    const result = preparePresetForPublishing({ ...valid, sourcePublicId: "kkkkkkkkkk" }, ID);
+    expect(result.ok && result.preset).not.toHaveProperty("sourcePublicId");
+  });
+
   it("rejects a preset with no name, and one with no rules", () => {
     expect(preparePresetForPublishing({ ...valid, name: " " }, ID)).toMatchObject({
       ok: false,

@@ -31,9 +31,14 @@ const ALLOWED_TERMS = [
 ];
 
 const COMBINING_MARKS = /\p{M}/gu;
-/** Three or more single letters or digits, each set apart by separators. */
+/**
+ * Three or more single letters or digits, each set apart by separators.
+ * Commas, colons and semicolons don't count as separators here: they mark a
+ * list ("tiers: A, S, S"), not a word spelled out.
+ */
 const SPACED_RUN =
-  /(?<![\p{L}\p{N}])[\p{L}\p{N}](?:[^\p{L}\p{N}]+[\p{L}\p{N}](?![\p{L}\p{N}])){2,}/gu;
+  /(?<![\p{L}\p{N}])[\p{L}\p{N}](?:[^\p{L}\p{N},;:]+[\p{L}\p{N}](?![\p{L}\p{N}])){2,}/gu;
+const NON_LETTERS = /[^\p{L}]/gu;
 const SEPARATORS = /[^\p{L}\p{N}]/gu;
 /** A word with letters masked by asterisks ("sh*t"). */
 const MASKED_WORD = /[\p{L}\p{N}]*\*[\p{L}\p{N}*]*/gu;
@@ -74,9 +79,10 @@ interface MaskBudget {
 
 function hasBlockedMaskedWord(text: string, budget: MaskBudget): boolean {
   const words = new Set(
+    // Only masks beside two or more letters can hide a word; `2*3` and `5*` can't.
     (text.match(MASKED_WORD) ?? []).filter((word) => {
       const stars = word.length - word.replaceAll("*", "").length;
-      return stars <= MAX_MASKS_PER_WORD && word.length - stars >= 2;
+      return stars <= MAX_MASKS_PER_WORD && word.replace(NON_LETTERS, "").length >= 2;
     }),
   );
   for (const word of words) {
