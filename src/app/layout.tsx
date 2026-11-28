@@ -58,7 +58,11 @@ export default function RootLayout({
           <main className="flex-1">{children}</main>
           <ConditionalFooter />
         </Providers>
-        <Analytics />
+        {/* Vercel serves the analytics script only on its own hosting (it
+            sets VERCEL=1 at build and run time). Anywhere else, such as CI's
+            e2e run or a local `next start`, the script 404s and logs a
+            console error, so it isn't mounted there. */}
+        {process.env.VERCEL ? <Analytics /> : null}
       </body>
     </html>
   );
