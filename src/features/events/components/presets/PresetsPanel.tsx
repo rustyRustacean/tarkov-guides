@@ -1,6 +1,6 @@
 "use client";
 
-import { BookmarkPlus, ClipboardCheck, Pencil, Plus, Trash2 } from "lucide-react";
+import { BookmarkPlus, ClipboardCheck, Globe, Pencil, Plus, Trash2 } from "lucide-react";
 import { useId, useState } from "react";
 
 import { Button } from "@/shared/ui/button/Button";
@@ -22,8 +22,10 @@ import { blankPreset, newId } from "../../lib/defaults";
 import { EVENT_LIMITS } from "../../lib/event-schema";
 import { eventKitPath } from "../../lib/kit-links";
 import { saveMyPreset, useMyPresets } from "../../lib/my-presets-storage";
+import { eventPresetSourceId } from "../../lib/my-published-presets-storage";
 import { parsePreset } from "../../lib/preset-schema";
 import { INPUT_CLASS, LABEL_CLASS } from "../event-ui";
+import { PublishPresetDialog } from "../library/PublishPresetDialog";
 
 import { PresetEditor } from "./PresetEditor";
 import { PresetSummary } from "./PresetSummary";
@@ -67,6 +69,7 @@ export function PresetsPanel({
   const [draft, setDraft] = useState<Preset | null>(null);
   const [fromMine, setFromMine] = useState("");
   const [pendingDelete, setPendingDelete] = useState<Preset | null>(null);
+  const [publishing, setPublishing] = useState<Preset | null>(null);
   const fromMineId = useId();
   const presets = Object.values(doc.presets);
   const assigned = assignments(doc);
@@ -228,6 +231,16 @@ export function PresetsPanel({
                     </Button>
                     <Button
                       size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setPublishing(preset);
+                      }}
+                    >
+                      <Globe className="size-4" aria-hidden="true" />
+                      Publish
+                    </Button>
+                    <Button
+                      size="sm"
                       variant="ghost"
                       onClick={() => {
                         setPendingDelete(preset);
@@ -243,6 +256,16 @@ export function PresetsPanel({
           ))}
         </div>
       )}
+
+      <PublishPresetDialog
+        preset={publishing}
+        sourceId={publishing ? eventPresetSourceId(code, publishing.id) : ""}
+        index={index}
+        names={names}
+        onClose={() => {
+          setPublishing(null);
+        }}
+      />
 
       <Dialog
         open={pendingDelete !== null}

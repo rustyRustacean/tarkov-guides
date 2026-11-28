@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { isManageKey, isPublicPresetId } from "@/features/events/lib/public-presets";
+import { preparePresetForPublishing } from "@/features/events/lib/publish-check";
 import { asJson } from "@/features/events/room/event-storage";
 
 import { isRoomNotFound } from "../../events/lib/event-keys";
@@ -12,7 +13,6 @@ import {
   failureResponse,
   getPresetRoom,
   notFound,
-  preparePresetForPublishing,
   presetError,
   presetRoomId,
   presetStatus,

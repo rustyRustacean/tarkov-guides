@@ -2,7 +2,6 @@ import "server-only";
 
 import { NextResponse } from "next/server";
 
-import { blockedFieldMessage, findBlockedPresetText } from "@/features/events/lib/moderation";
 import { parsePreset } from "@/features/events/lib/preset-schema";
 import {
   isPublicPresetId,
@@ -15,6 +14,7 @@ import { NO_STORE } from "../../lib/cache-headers";
 import { readJsonObject } from "../../lib/read-json";
 import { isHexDigest, secretKeyMatches } from "../../lib/secrets";
 
+import type { PresetRejection } from "@/features/events/lib/publish-check";
 import type { Preset } from "@/features/events/types";
 import type { Liveblocks, RoomData } from "@liveblocks/node";
 
@@ -173,66 +173,9 @@ export async function readPublishedPreset(
   return preset ? { ...preset, id } : null;
 }
 
-/** Why a preset can't be published, ready to send back. */
-export interface PresetRejection {
-  status: 400 | 422;
-  error: string;
-  reason: string;
-  /** For `blocked-text`: which field, and the rule when it's a note. */
-  field?: string;
-  ruleId?: string;
-}
-
-/** Outcome of {@link preparePresetForPublishing}. */
-export type PreparedPreset =
-  { ok: true; preset: Preset } | { ok: false; rejection: PresetRejection };
-
-/** The error response for a rejected preset. */
+/** The error response for a preset `preparePresetForPublishing` rejected. */
 export function rejectionResponse({ status, error, reason, ...extra }: PresetRejection) {
   return presetError(status, error, reason, extra);
-}
-
-/**
- * Validates and cleans a preset someone wants to publish or update: the
- * same `parsePreset` every reader runs, at least one rule, and the
- * profanity filter over every text field. The result carries the public id.
- */
-export function preparePresetForPublishing(raw: unknown, id: string): PreparedPreset {
-  // The public id replaces the owner's local one before parsing, so a local id
-  // `parsePreset` wouldn't accept can't fail the whole preset.
-  const preset = parsePreset(typeof raw === "object" && raw !== null ? { ...raw, id } : raw);
-  if (!preset) {
-    return {
-      ok: false,
-      rejection: { status: 400, error: "invalid-preset", reason: "The preset needs a name." },
-    };
-  }
-  if (preset.rules.length === 0) {
-    return {
-      ok: false,
-      rejection: {
-        status: 400,
-        error: "no-rules",
-        reason: "Add at least one rule before publishing.",
-      },
-    };
-  }
-  // A published preset is its own source: an adopted copy being republished
-  // must not point at the preset it came from.
-  delete preset.sourcePublicId;
-  const blocked = findBlockedPresetText(preset);
-  if (blocked) {
-    return {
-      ok: false,
-      rejection: {
-        status: 422,
-        error: "blocked-text",
-        reason: blockedFieldMessage(blocked),
-        ...blocked,
-      },
-    };
-  }
-  return { ok: true, preset };
 }
 
 /** Metadata that follows the preset's content: its name and rule count. */

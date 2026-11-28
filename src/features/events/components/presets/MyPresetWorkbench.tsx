@@ -1,6 +1,6 @@
 "use client";
 
-import { ClipboardCheck, Copy, Trash2 } from "lucide-react";
+import { ClipboardCheck, Copy, Globe, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -12,18 +12,19 @@ import { useItemCatalog } from "../../catalog/use-item-catalog";
 import { useNamer } from "../../hooks/use-namer";
 import { blankPreset } from "../../lib/defaults";
 import { kitHash, STANDALONE_KIT_PATH } from "../../lib/kit-links";
-import { deleteMyPreset, saveMyPreset, useMyPresets } from "../../lib/my-presets-storage";
+import {
+  deleteMyPreset,
+  myPresetEditPath,
+  saveMyPreset,
+  useMyPresets,
+} from "../../lib/my-presets-storage";
 import { emptyKit, parsePreset } from "../../lib/preset-schema";
-import { EventUnavailable } from "../EventViewer";
+import { EventUnavailable } from "../EventUnavailable";
+import { PublishPresetDialog } from "../library/PublishPresetDialog";
 
 import { PresetEditor } from "./PresetEditor";
 
 import type { Preset } from "../../types";
-
-/** The page path for editing one of My presets, or a new one. */
-export function myPresetEditPath(id?: string): string {
-  return `/resources/events/my-presets/edit${id ? `?id=${encodeURIComponent(id)}` : ""}`;
-}
 
 /** A link that opens the kit checker for this preset; the preset travels in the link. */
 async function standaloneLink(preset: Preset): Promise<string> {
@@ -35,13 +36,18 @@ async function standaloneLink(preset: Preset): Promise<string> {
  * or to share on its own as a kit check link. Saving never publishes it
  * anywhere.
  */
-export function MyPresetWorkbench({ id }: { id: string | null }) {
+export function MyPresetWorkbench({ id: initialId }: { id: string | null }) {
   const router = useRouter();
   const { index, isPending } = useItemCatalog();
   const names = useNamer(index);
   const myPresets = useMyPresets();
   const [fresh] = useState(blankPreset);
+  // A new preset gets its id on the first save. Kept here, not only in the URL:
+  // a router navigation would remount the editor (the route keys it by id) and
+  // drop anything in progress, such as the publish dialog.
+  const [id, setId] = useState(initialId);
   const [draft, setDraft] = useState<Preset | null>(null);
+  const [publishing, setPublishing] = useState<Preset | null>(null);
   const saved = id ? myPresets.find((preset) => preset.id === id) : undefined;
   const current = draft ?? saved ?? (id ? null : fresh);
   const dirty = draft !== null;
@@ -72,7 +78,11 @@ export function MyPresetWorkbench({ id }: { id: string | null }) {
     }
     saveMyPreset(clean);
     setDraft(null);
-    if (clean.id !== id) router.replace(myPresetEditPath(clean.id));
+    if (clean.id !== id) {
+      setId(clean.id);
+      // Native history: the address follows without a navigation (Next keeps its router in sync).
+      window.history.replaceState(window.history.state, "", myPresetEditPath(clean.id));
+    }
     toast({ message: `Saved ${clean.name}` });
     return clean;
   };
@@ -110,6 +120,16 @@ export function MyPresetWorkbench({ id }: { id: string | null }) {
           <ClipboardCheck className="size-4" aria-hidden="true" />
           Check a kit
         </Button>
+        <Button
+          variant="outline"
+          onClick={() => {
+            const preset = dirty || !saved ? save() : saved;
+            if (preset) setPublishing(preset);
+          }}
+        >
+          <Globe className="size-4" aria-hidden="true" />
+          Publish
+        </Button>
         {saved && (
           <Button
             variant="ghost"
@@ -122,15 +142,30 @@ export function MyPresetWorkbench({ id }: { id: string | null }) {
             Delete
           </Button>
         )}
-        <Button disabled={!dirty && Boolean(saved)} onClick={save}>
+        <Button
+          disabled={!dirty && Boolean(saved)}
+          onClick={() => {
+            save();
+          }}
+        >
           Save
         </Button>
       </div>
       <p className="text-muted-foreground text-sm">
         Saved in this browser only. The kit check link carries the preset with it, so anyone can
-        open it; later changes here don&apos;t change links already sent.
+        open it; later changes here don&apos;t change links already sent. Publish lists it in the
+        public preset library, after showing you exactly what goes public.
       </p>
       <PresetEditor preset={current} onChange={setDraft} index={index} names={names} />
+      <PublishPresetDialog
+        preset={publishing}
+        sourceId={publishing?.id ?? ""}
+        index={index}
+        names={names}
+        onClose={() => {
+          setPublishing(null);
+        }}
+      />
     </div>
   );
 }

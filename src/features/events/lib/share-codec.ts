@@ -91,3 +91,16 @@ export async function unpackFromLink(text: string): Promise<unknown> {
 export function hashParams(hash: string): URLSearchParams {
   return new URLSearchParams(hash.startsWith("#") ? hash.slice(1) : hash);
 }
+
+/**
+ * Removes the fragment from the address bar (keeping the path, query and
+ * history state), once a key that arrived in it has been read: so it isn't
+ * left on screen, in a screenshot, or copied along with the page's URL.
+ */
+export function clearUrlHash(): void {
+  window.history.replaceState(
+    window.history.state,
+    "",
+    window.location.pathname + window.location.search,
+  );
+}

@@ -52,7 +52,8 @@ export const KIT_SLOT_KEYS: readonly KitSlotKey[] = [
 const STATS: ReadonlySet<string> = new Set<PresetStat>(["armorClass", "ammoPen", "ammoDamage"]);
 const ID_PATTERN = /^[A-Za-z0-9_-]{1,40}$/;
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+/** A plain object (not an array or `null`). */
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 

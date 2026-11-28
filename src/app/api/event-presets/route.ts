@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { preparePresetForPublishing } from "@/features/events/lib/publish-check";
 import { asJson } from "@/features/events/room/event-storage";
 
 import { createLockedRoom } from "../events/lib/event-keys";
@@ -12,7 +13,6 @@ import {
   contentMetadata,
   failureResponse,
   listPublicPresets,
-  preparePresetForPublishing,
   presetError,
   presetRoomId,
   readPresetBody,
