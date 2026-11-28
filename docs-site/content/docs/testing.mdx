@@ -40,6 +40,20 @@ Use `renderWithQueryClient` for anything calling `useTarkovGameData()`. Reset th
 
 **E2E:** mock the API before `goto`, assert zero console errors, prefer `exact: true`, chain `.first()` on toast-text assertions, respect the 500ms persistence debounce, and screenshot any computed-position layout.
 
+## Running e2e locally
+
+`npm run test:e2e` builds the app, starts it with `next start`, and runs every spec in `e2e/` in Chromium. The server's port comes from `E2E_PORT`, or 3000 when it's unset.
+
+Outside CI, Playwright reuses any server already answering on that port instead of starting its own. With `next dev` running on 3000, a plain `npm run test:e2e` tests the dev server, not a production build, which is how stale specs once passed locally for months while failing in CI. To get a real production run next to a dev server, pick a free port:
+
+```powershell
+$env:E2E_PORT = "3100"; npm run test:e2e; Remove-Item Env:E2E_PORT
+```
+
+The `Remove-Item` matters: a `$env:` variable stays set for the rest of the PowerShell session, and a later run would quietly reuse whatever is left on that port.
+
+In CI the workflow builds in its own step, so Playwright only starts the server (it never reuses one there) and runs one worker with two retries.
+
 ## The gotcha catalog
 
 Real incidents from this project's history, worth a search before debugging a weird test failure.
@@ -73,7 +87,7 @@ Real incidents from this project's history, worth a search before debugging a we
 - `getByRole(..., { name })` matches substrings, unlike RTL. Use `exact: true` or scope to a container.
 - Radix Toast's hidden status announcer duplicates toast text; chain `.first()` on toast-message assertions.
 - Reading `localStorage` right after a store mutation can race the 500ms persistence debounce; wait past it or assert on UI state instead.
-- A stale dev server can silently serve an old build; kill stray processes when results look outdated.
+- A stale dev server can silently serve an old build; kill stray processes when results look outdated, or run on a free `E2E_PORT` (see "Running e2e locally").
 - Run flake-sensitive e2e work with `--repeat-each=2` before calling it done.
 - Vitest timeouts right after a heavy Playwright run are usually resource contention, not a regression; re-run the unit suite alone first.
 - New Playwright directories need to be added to Vitest's exclude list, or it tries to run them with the wrong API.
