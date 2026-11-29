@@ -79,6 +79,14 @@ async function openItemsTasksPanel(page: Page): Promise<void> {
   await expect(missionsTab).toBeVisible();
 }
 
+/** A task's row in the sidebar's Missions pane, never an action toast with the same text. */
+function missionsRow(page: Page, taskName: string): Locator {
+  return page
+    .getByRole("tabpanel", { name: "Missions" })
+    .getByRole("listitem")
+    .filter({ hasText: taskName });
+}
+
 async function readSnapshot(page: Page): Promise<MapsSnapshot> {
   const raw = await page.evaluate((key) => localStorage.getItem(key), MAPS_STORAGE_KEY);
   expect(raw).not.toBeNull();
@@ -106,7 +114,10 @@ test.describe("Maps golden path", () => {
     await drawStroke(page);
     await expect(drawnStrokes(page)).toHaveCount(1);
 
-    // By default drawings last only until the page reloads.
+    // By default drawings last only until the page reloads. Waiting for Draw
+    // is what makes the zero-stroke check below meaningful: Draw lives in
+    // the lazily loaded map, which mounts after `MapsPage` has hydrated the
+    // store, and it renders together with any strokes that hydrated.
     await page.reload();
     await expect(page.getByRole("button", { name: "Draw", exact: true })).toBeVisible();
     const wiped = await readSnapshot(page);
@@ -163,8 +174,10 @@ test.describe("Maps golden path", () => {
       "active",
     );
 
-    // Start a task and toggle its "display on map" override off.
-    const taskRow = page.getByRole("listitem").filter({ hasText: "Secure the Alpha Widget" });
+    // Start a task and toggle its "display on map" override off. Rows are
+    // found inside the Missions pane: the "Started <task>" toast that Start
+    // raises is a list item with the same text.
+    const taskRow = missionsRow(page, "Secure the Alpha Widget");
     await expect(taskRow).toBeVisible();
     await taskRow.getByRole("button", { name: "Start", exact: true }).click();
     await expect(taskRow.getByRole("checkbox")).toBeChecked();
@@ -207,10 +220,9 @@ test.describe("Maps golden path", () => {
     await openItemsTasksPanel(page);
     await page.getByRole("tab", { name: "Missions", exact: true }).click();
     await page.getByRole("searchbox", { name: "Search tasks" }).fill("Alpha Widget");
-    const taskRowAfterReload = page
-      .getByRole("listitem")
-      .filter({ hasText: "Secure the Alpha Widget" });
-    await expect(taskRowAfterReload.getByRole("checkbox")).not.toBeChecked();
+    await expect(
+      missionsRow(page, "Secure the Alpha Widget").getByRole("checkbox"),
+    ).not.toBeChecked();
 
     // All 38 map image files are bundled under `public/maps/{svg,webp}/` (see
     // `public/maps/SOURCES.md`), so a real image-load 404 here would be a
