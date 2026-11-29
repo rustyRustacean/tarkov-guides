@@ -60,6 +60,25 @@ async function startDrawingWithSaveOn(page: Page): Promise<void> {
   await page.getByRole("checkbox", { name: "Save drawings after refresh" }).check();
 }
 
+/**
+ * Opens the items & tasks panel if it's collapsed, then waits for its
+ * Missions tab. The panel collapses itself once per mount when its content
+ * check first says "nothing to list". With no profile that's correct. With
+ * a saved profile it's a known bug: that check runs before the progress
+ * store has hydrated, sees no active profile, and collapses a panel that
+ * does have content. So after a reload the panel is collapsed today and
+ * should stay open once the bug is fixed; this helper accepts both. No
+ * race with that collapse: the tabs only render once game data has loaded,
+ * and the collapse fires on the first commit, before that.
+ */
+async function openItemsTasksPanel(page: Page): Promise<void> {
+  const expand = page.getByRole("button", { name: "Expand items & tasks panel" });
+  const missionsTab = page.getByRole("tab", { name: "Missions", exact: true });
+  await expect(expand.or(missionsTab)).toBeVisible();
+  if (await expand.isVisible()) await expand.click();
+  await expect(missionsTab).toBeVisible();
+}
+
 async function readSnapshot(page: Page): Promise<MapsSnapshot> {
   const raw = await page.evaluate((key) => localStorage.getItem(key), MAPS_STORAGE_KEY);
   expect(raw).not.toBeNull();
@@ -133,11 +152,10 @@ test.describe("Maps golden path", () => {
       "active",
     );
 
-    // The items & tasks panel collapses itself on load when the map has
-    // nothing to list (true here before any task is started), so open it.
+    // The panel collapsed itself on load, when there was no profile yet.
     // The sidebar never switches panes by itself (MapSidebar's doc comment:
     // "the query targets the visible pane"), so pick Missions by hand.
-    await page.getByRole("button", { name: "Expand items & tasks panel" }).click();
+    await openItemsTasksPanel(page);
     await page.getByRole("tab", { name: "Missions", exact: true }).click();
     await page.getByRole("searchbox", { name: "Search tasks" }).fill("Alpha Widget");
     await expect(page.getByRole("tab", { name: "Missions", exact: true })).toHaveAttribute(
@@ -184,10 +202,9 @@ test.describe("Maps golden path", () => {
     await expect(drawnStrokes(page)).toHaveCount(1);
 
     // Neither the panel's open state nor its pane is in the saved snapshot,
-    // and Woods still has nothing of its own to list (the mock task has no
-    // map), so the panel collapses itself again on this fresh mount and
-    // reopens on its default pane: open it and pick Missions again.
-    await page.getByRole("button", { name: "Expand items & tasks panel" }).click();
+    // so it comes back on its default pane (collapsed today, by the bug in
+    // `openItemsTasksPanel`'s comment): open it and pick Missions again.
+    await openItemsTasksPanel(page);
     await page.getByRole("tab", { name: "Missions", exact: true }).click();
     await page.getByRole("searchbox", { name: "Search tasks" }).fill("Alpha Widget");
     const taskRowAfterReload = page

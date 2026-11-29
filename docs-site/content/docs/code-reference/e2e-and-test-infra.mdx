@@ -5,7 +5,7 @@ description: Reference for the Playwright end-to-end suite and shared Vitest inf
 
 Covers the Playwright end-to-end suite and the shared Vitest infrastructure.
 
-**The suite's shape:** 5 spec files, 8 tests, all Chromium, all run against a production build (`playwright.config.ts`'s `webServer` runs `next build && next start`; see [Root configs](/docs/code-reference/root-configs)). Two specs cover the app shell (homepage, theme system); three cover the Progress Tracker's critical paths with the tarkov.dev network call mocked.
+**The suite's shape:** 7 spec files, 15 tests, all Chromium, all run against a production build (`playwright.config.ts`'s `webServer` runs `next build && next start` on `E2E_PORT`, default 3000; see [Root configs](/docs/code-reference/root-configs) and [Running e2e locally](/docs/testing#running-e2e-locally)). Two specs cover the app shell (homepage, theme system), one the PvP Guide, one Maps, and three the Progress Tracker's critical paths. Every spec that loads game data mocks the one network call. 3 of the 15 are skipped on purpose while the Progress Tracker's Items tab is WIP-disabled (see the Progress Tracker specs below).
 
 ## src/test/setup.ts
 
@@ -19,41 +19,60 @@ The shared render helper for anything that transitively calls `useTarkovGameData
 
 ## e2e/home.spec.ts
 
-The original smoke spec: load `/`, assert the `main` landmark is visible, assert zero console errors (the console-listener pattern every later spec copied). Small on purpose; catches hydration crashes and build breakage in seconds.
+The original smoke spec, now four tests. Load `/`, assert the `main` landmark is visible and nothing reached the console or `pageerror` (the listener pattern every later spec copied); the hero's canvas animation renders; the hero CTA "Open PvP Guide" lands on `/pvp-guide` (matched with `exact: true`, since the PvP Guide feature card further down reads "Open PvP Guide →"); the Progress Tracker feature card's link lands on `/progress-tracker`. A commented-out coming-soon cards test waits for those cards to come back. Small on purpose; catches hydration crashes and build breakage in seconds.
 
 ## e2e/theme-switching.spec.ts
 
-**Full round-trip:** default `data-theme="modern"` with the real computed background color, switch to Tactical Terminal through the real `ThemePicker` UI, assert both the attribute and the computed color changed, then reload and confirm terminal persisted (a real localStorage plus anti-FOUC-script round-trip, nothing mocked). **Invalid stored id fallback:** seeds `tarkovguides.theme.v1 = "not-a-real-theme"` via `addInitScript`, then asserts fallback to `modern`. Asserting computed styles, not just attributes, proves the token architecture end to end.
+**Full round-trip:** default `data-theme="inventory"`, checked through the grid-pattern gradient Inventory sets directly on `<html>`, switch to Tactical Terminal through the real `ThemePicker` UI, assert both the attribute and the computed body background (`rgb(5, 8, 5)`, no image) changed, then reload and confirm terminal persisted (a real localStorage plus anti-FOUC-script round-trip, nothing mocked). **Invalid stored id fallback:** seeds `tarkovguides.theme.v1 = "not-a-real-theme"` via `addInitScript`, then asserts fallback to `inventory`. Asserting computed styles, not just attributes, proves the token architecture end to end.
+
+## e2e/pvp-guide-golden-path.spec.ts
+
+Hub to tutorial and back: the hub heading, Quick Start as the default tab, the Full Guide tab, the first tutorial ("Tutorial 1 of 6", no Previous link), Next to tutorial 2, then "Back to PvP Guide". A second test checks the homepage card and the header nav both reach `/pvp-guide`. No game data, so nothing is mocked.
 
 ## e2e/fixtures/mock-tarkov-data.ts
 
-The deterministic dataset for Progress Tracker specs: a minimal `RawTarkovApiResponseData` with two independent tasks (no prerequisites or trader gates, both immediately available to a fresh level-1 profile), each requiring one item, plus the referenced items and Prapor. Built with small factories typed against the real wire types, so schema drift in `types.ts` breaks the fixture at compile time.
+The deterministic dataset for the Progress Tracker and Maps specs: a minimal `RawTarkovApiResponseData` with two independent Prapor tasks, "Secure the Alpha Widget" and "Secure the Beta Widget" (no prerequisites or trader gates, both immediately available to a fresh level-1 profile, no map), each requiring one item, plus the referenced items and Prapor. Built with small factories typed against the real wire types, so schema drift in `types.ts` breaks the fixture at compile time.
 
 Checked-in e2e specs mock the network call; manual verification during development hits the real live API instead, trading determinism in CI for realism the manual passes already provide. Only the fetch is stubbed; React Query, Zustand, persistence, and the real DOM are all exercised for real.
 
 ## e2e/helpers/progress-tracker.ts
 
-`mockTarkovApi(page)` intercepts via `page.route(TARKOV_API_ENDPOINT, …)`; must be called before `page.goto()`. `createProfile(page, name)` drives the real UI and activates the new profile immediately, no follow-up switch needed. `switchToProfile(page, name)` uses the switcher's radio items.
+- `mockTarkovApi(page)` fulfills the same-origin `/api/tarkov-data` proxy (`TARKOV_DATA_PROXY_PATH`; the browser never calls tarkov.dev directly) with the fixture above. Call it before `page.goto()`.
+- `profileSwitcher(page, name?)` is the header's profile button, on every page. Its accessible name is `Active profile: <name>` ("No Profile" before one exists), not the visible text; with `name`, it matches only while that profile is active.
+- `createProfile(page, name)` goes through the switcher's "Create Profile" (no profiles yet) or "Manage Profiles" item and the dialog, then waits for the dialog to close and the new profile to be active. Works from any page, since the switcher is in the header.
+- `switchToProfile(page, name)` picks the switcher's radio item whose name text matches exactly (the item also shows a mode summary such as "PvP"), then waits for the switch.
+- `deckTaskRow(page, taskName)` is a task's row in the Command Deck, the Quests tab's default view. The row is a button named after the task plus its status badge, so assert status inside it (`row.getByText("In Progress", { exact: true })`); clicking it opens the detail pane, where "Start task", "Complete" and "Undo" live. Never find a task row with `getByRole("listitem").filter({ hasText })`: Radix toasts are list items too, and a `Started <task>` toast would match.
 
 ## e2e/progress-tracker-golden-path.spec.ts
 
-The canonical happy path: create profile, start and complete a task, add a custom item and set its stash count via the Have input, reload, then assert task status, active profile, and stash count all survived (the full store, debounce, localStorage, hydrate loop, for real). Uses a custom item rather than the completed task's own requirement because `getTrackedItems` only tracks items from `inprog` tasks, so a completed task's item vanishes from the Items tab, a fact this spec surfaced and now documents in the selector.
+The canonical happy path: create profile, start and complete a task on the Command Deck, add a custom item and set its stash count via the Have input, reload, then assert task status, active profile, and stash count all survived (the full store, debounce, localStorage, hydrate loop, for real). Uses a custom item rather than the completed task's own requirement because `getTrackedItems` only tracks items from `inprog` tasks, so a completed task's item vanishes from the Items tab, a fact this spec surfaced and now documents in the selector. **Skipped** while the Items tab is WIP-disabled; its quest steps are current (moved to the Command Deck on 2026-11-28), but the Items steps haven't run since the tab was disabled.
 
 ## e2e/progress-tracker-raid-commit-undo.spec.ts
 
-**Extracted** bumps pending, extracts, verifies pending moved to have (via the hidden-by-default Collected section), clicks the toast's UNDO, verifies exact revert. **Died** bumps pending, dies, verifies pending discarded with stash untouched, then UNDO restores it. Uses `exact: true` on every action/UNDO locator defensively; a profile once named `"DiedProfile"` made `getByRole("button", { name: "Died" })` match the profile-switcher trigger too.
+**Extracted** bumps pending, extracts, verifies pending moved to have (via the hidden-by-default Collected section), clicks the toast's UNDO, verifies exact revert. **Died** bumps pending, dies, verifies pending discarded with stash untouched, then UNDO restores it. Uses `exact: true` on every action/UNDO locator defensively; a profile once named `"DiedProfile"` made `getByRole("button", { name: "Died" })` match the profile-switcher trigger too. **Both skipped** for the same reason as the golden path, with the same note: the task-start steps are current, the Items steps are not checked.
 
 ## e2e/progress-tracker-profile-isolation.spec.ts
 
-The regression spec for the bug `useUndoableState`'s `scopeKey` exists to prevent: a confirmed legacy bug where kappa's undo stack survived profile switches and applied Profile A's mutation to Profile B. Flow: start a task on Profile A, leave its toast (with a live UNDO) on screen, switch to Profile B without dismissing it, click the now-stale UNDO, and assert it's a harmless no-op, A's task still In Progress on switching back.
+The regression spec for the bug `useUndoableState`'s `scopeKey` exists to prevent: a confirmed legacy bug where kappa's undo stack survived profile switches and applied Profile A's mutation to Profile B. Flow: start a task on Profile A from the Command Deck, leave its toast (with a live UNDO) on screen, create and switch to Profile B without dismissing it, click the now-stale UNDO, and assert it's a harmless no-op: the task is still Available on B, and still In Progress on A after switching back. Everything from Start to the UNDO click has to fit inside the action toast's 6 s, so keep slow steps out of that stretch.
 
 Radix Toast mounts a hidden `role="status"` announcer duplicating the toast message, so `page.getByText(<message>)` can match both elements; chain `.first()` in any spec asserting toast text.
 
+## e2e/maps-golden-path.spec.ts
+
+Three tests, the game data mocked:
+
+- **Drawing without a profile:** Draw works with no profile (since 2026-07-24), and strokes go to the `__local__` bucket (`ANONYMOUS_PROFILE_ID`). By default a reload wipes them, in the saved snapshot and on the map; with "Save drawings after refresh" ticked (the toolbar's "Advanced settings", only shown in draw mode), the next stroke survives the reload.
+- **Golden path:** create a profile from the header on `/maps`, switch to Woods, start the Alpha task from the Missions pane and turn its "display on map" off, draw a stroke with saving on, reload, then check the saved `tarkovguides.maps.v1` snapshot (current map, the task override, one pen stroke under the profile, not `__local__`) and the UI.
+- **Links:** the homepage card and the header nav both reach `/maps`.
+
+Two things about the Maps UI this spec depends on. The items & tasks panel collapses itself once per mount when its content check first says there's nothing to list. With no profile that's correct; with a saved profile it's a known bug (the check runs before the progress store hydrates, so it collapses a panel that has content, the in-progress mock task included). The spec opens the panel through `openItemsTasksPanel`, which expands it only if it's collapsed, so it passes today and after the fix. Committed strokes are counted as `.leaflet-overlay-pane path`, which holds nothing else with this fixture (the ruler and exit paths are off by default and the mock tasks have no map markers); a fixture that adds map markers needs a narrower locator.
+
 ## Adding a new e2e spec
 
-1. Mock the tarkov.dev call before `goto` unless the spec is genuinely about the network layer.
+1. Mock the tarkov.dev call (`mockTarkovApi`) before `goto` unless the spec is genuinely about the network layer.
 2. Collect console and page errors and assert `[]` at the end.
 3. Use `exact: true` on `getByRole(..., { name })` whenever text could be a substring of nearby data; `.first()` on toast text.
-4. Anything read from localStorage after a mutation must wait past the 500ms debounce, or assert on the UI instead.
+4. Anything read from localStorage after a mutation must wait past the 500ms debounce, or assert on the UI instead. A `page.reload()` is safe: the stores flush on `pagehide` and `beforeunload`.
 5. Screenshot absolute/computed-position layout; presence assertions pass on invisible off-screen content.
 6. A new Playwright directory must go into Vitest's `exclude`.
+7. Run it on a free port (`E2E_PORT`), so it never reuses a dev server, with `--repeat-each=2` or more before calling it done.

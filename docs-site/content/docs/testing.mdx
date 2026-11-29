@@ -86,6 +86,8 @@ Real incidents from this project's history, worth a search before debugging a we
 
 - `getByRole(..., { name })` matches substrings, unlike RTL. Use `exact: true` or scope to a container.
 - Radix Toast's hidden status announcer duplicates toast text; chain `.first()` on toast-message assertions.
+- Toasts are `<li>`s, so `getByRole("listitem").filter({ hasText })` can match a toast such as `Started <task>` instead of the row you meant. Find rows by their own role and name (the Command Deck's `deckTaskRow` helper).
+- Accessible names can differ from visible text: the header's profile button is `Active profile: <name>`. Check the real name in a trace or an `error-context.md` snapshot before writing a locator.
 - Reading `localStorage` right after a store mutation can race the 500ms persistence debounce; wait past it or assert on UI state instead.
 - A stale dev server can silently serve an old build; kill stray processes when results look outdated, or run on a free `E2E_PORT` (see "Running e2e locally").
 - Run flake-sensitive e2e work with `--repeat-each=2` before calling it done.
