@@ -26,7 +26,7 @@ interface Context {
  * Reports a published preset. The third distinct reporter hides it from the
  * library until an admin restores or deletes it (`../../admin`).
  *
- * The one public write that needs no key, so:
+ * A public write that needs no key (like publishing), so:
  * - Same-origin JSON only (`isSameOriginJsonRequest`), so another site can't
  *   make its visitors report presets from many real IPs.
  * - Reporters are told apart by an HMAC of their IP under

@@ -121,7 +121,9 @@ describe("PublicPresetPage", () => {
     window.history.replaceState(null, "", `/resources/events/presets/${ID}#manage=${MANAGE_KEY}`);
     renderWithQueryClient(<PublicPresetPage id={ID} />);
     expect(await screen.findByRole("button", { name: "Unpublish" })).toBeInTheDocument();
-    expect(window.location.hash).toBe("");
+    await vi.waitFor(() => {
+      expect(window.location.hash).toBe("");
+    });
     expect(storedKeys()).toMatchObject([{ id: ID, manageKey: MANAGE_KEY, name: PRESET.name }]);
     expect(screen.getByRole("textbox", { name: "Manage link" })).toHaveValue(
       `${window.location.origin}/resources/events/presets/${ID}#manage=${MANAGE_KEY}`,
@@ -156,7 +158,9 @@ describe("PublicPresetPage", () => {
         ),
       ).toBe(true);
     });
-    expect(window.location.hash).toBe("");
+    await vi.waitFor(() => {
+      expect(window.location.hash).toBe("");
+    });
     expect(storedKeys()).toMatchObject([{ id: ID, manageKey: MANAGE_KEY }]);
   });
 

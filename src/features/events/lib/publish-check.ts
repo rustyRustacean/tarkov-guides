@@ -60,7 +60,7 @@ export function preparePresetForPublishing(raw: unknown, id: string): PreparedPr
       rejection: {
         status: 422,
         error: "blocked-text",
-        reason: blockedFieldMessage(blocked),
+        reason: blockedFieldMessage(blocked, preset),
         ...blocked,
       },
     };

@@ -113,6 +113,31 @@ describe("containsBlockedText", () => {
     }
   });
 
+  it("fails closed on one asterisk at each end of a short word, which can be two masks", () => {
+    // "*AP*" reads the same as a slur masked at its first and last letter.
+    for (const text of ["*AP* rounds only", "This *is* banned", unreversed("*eggi*")]) {
+      expect(containsBlockedText(text), text).toBe(true);
+    }
+  });
+
+  it("passes double asterisks around a whole word", () => {
+    for (const text of ["**AP** rounds only", "**is** this allowed"]) {
+      expect(containsBlockedText(text), text).toBe(false);
+    }
+  });
+
+  it("unmasks words with a mask at one edge, between letters, or inside emphasis", () => {
+    for (const text of [
+      "*hit happens",
+      "what the fu*k*",
+      unreversed("r*gg*n"),
+      "**sh*t**",
+      "*f*ck*",
+    ]) {
+      expect(containsBlockedText(text), text).toBe(true);
+    }
+  });
+
   it("treats line breaks and tabs as word breaks", () => {
     const newline = String.fromCharCode(10);
     const tab = String.fromCharCode(9);
@@ -178,6 +203,35 @@ describe("findBlockedPresetText", () => {
   });
 
   it("explains which field to change", () => {
-    expect(blockedFieldMessage({ field: "note", ruleId: "r2" })).toMatch(/^A rule's note has/);
+    expect(blockedFieldMessage({ field: "note", ruleId: "r2" }, preset())).toMatch(
+      /^A rule's note has/,
+    );
+  });
+
+  it("says asterisks read as hidden letters only when removing them would pass", () => {
+    const emphasis = preset({ name: "*AP* rounds only" });
+    const issue = findBlockedPresetText(emphasis);
+    expect(issue).toEqual({ field: "name" });
+    if (issue) expect(blockedFieldMessage(issue, emphasis)).toMatch(/asterisks/i);
+
+    const masked = preset({ description: "sh*t armor" });
+    const maskedIssue = findBlockedPresetText(masked);
+    expect(maskedIssue).toEqual({ field: "description" });
+    if (maskedIssue) expect(blockedFieldMessage(maskedIssue, masked)).not.toMatch(/asterisks/i);
+  });
+
+  it("gives no asterisk hint when a field was refused only for the spent budget", () => {
+    const ends = ["qx", "qj", "xq", "jq"];
+    const decoys = Array.from({ length: 32 }, (_, i) => {
+      const end = ends[i % 4] ?? "qx";
+      return `zz*${end}${"qxjvkwyz".charAt(Math.floor(i / 4))}`;
+    }).join(" ");
+    const rules = preset().rules.map((rule) =>
+      rule.id === "r2" ? { ...rule, note: "M4*A1" } : rule,
+    );
+    const spent = preset({ description: decoys, rules });
+    const issue = findBlockedPresetText(spent);
+    expect(issue).toEqual({ field: "note", ruleId: "r2" });
+    if (issue) expect(blockedFieldMessage(issue, spent)).not.toMatch(/asterisks/i);
   });
 });

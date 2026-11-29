@@ -5,6 +5,7 @@ import { asJson } from "@/features/events/room/event-storage";
 
 import { createLockedRoom } from "../events/lib/event-keys";
 import { cdnCacheHeaders, NO_STORE } from "../lib/cache-headers";
+import { isSameOriginJsonRequest } from "../lib/same-origin";
 import { generateSecretKey, hashSecretKey } from "../lib/secrets";
 import { getLiveblocksServerClient } from "../maps-session/lib/liveblocks-server";
 import { checkRateLimit, clientIpFrom } from "../maps-session/rate-limit";
@@ -50,8 +51,15 @@ export async function GET(request: Request): Promise<NextResponse> {
  * (`preparePresetForPublishing`), creates its locked room, and returns the
  * new id and a manage key. Like an event's edit key, the manage key is
  * returned once, here, and only its hash is kept.
+ *
+ * It needs no key, so like reporting it takes same-origin JSON only
+ * (`isSameOriginJsonRequest`): another site can't make its visitors'
+ * browsers publish from many real IPs, around the per-IP limits.
  */
 export async function POST(request: Request): Promise<NextResponse> {
+  if (!isSameOriginJsonRequest(request)) {
+    return presetError(403, "forbidden", "Presets can only be published from this site.");
+  }
   const ip = clientIpFrom(request);
   // Two limits: attempts (so fixing a rejected name a few times doesn't lock
   // anyone out) and actual publishes (what fills the library).
@@ -64,6 +72,9 @@ export async function POST(request: Request): Promise<NextResponse> {
   // Checked with a placeholder id first, so nothing is created for a preset that fails.
   const checked = preparePresetForPublishing(body.preset, "pending");
   if (!checked.ok) return rejectionResponse(checked.rejection);
+  // Counted before Liveblocks is called, so a publish that fails still
+  // counts. On purpose: a failure can leave a room behind (a lost response,
+  // a cleanup that fails too), and refunding can't tell that from an outage.
   if (!checkRateLimit(`preset-publish:${ip}`, 5, 60 * 60_000)) {
     return presetError(429, "rate-limited", "Too many presets published from here. Try later.");
   }

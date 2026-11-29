@@ -21,7 +21,11 @@ import type { Preset } from "../types";
  * ordinary words next to each other are never merged into a false match.
  * Words masked with one or two asterisks ("sh*t") are checked with every
  * letter in place of each asterisk; masks of three or more are left to
- * reports.
+ * reports. Each word is checked both as written and with asterisks wrapped
+ * around it dropped ("**sh*t**" is also checked as "sh*t"). That fails
+ * closed on emphasis: "*AP*" is refused, because it has the same shape as a
+ * slur masked at its first and last letter. The owner is told that
+ * asterisks read as hidden letters (`blockedFieldMessage`).
  */
 
 /** Tarkov words the English dataset would otherwise flag. */
@@ -42,6 +46,13 @@ const NON_LETTERS = /[^\p{L}]/gu;
 const SEPARATORS = /[^\p{L}\p{N}]/gu;
 /** A word with letters masked by asterisks ("sh*t"). */
 const MASKED_WORD = /[\p{L}\p{N}]*\*[\p{L}\p{N}*]*/gu;
+/**
+ * A whole word wrapped in one or two asterisks ("*is*", "**AP**",
+ * "**sh*t**"), which may be emphasis; group 2 is the word inside, with any
+ * masks it has.
+ */
+const EMPHASIS =
+  /(?<![\p{L}\p{N}*])(\*{1,2})([\p{L}\p{N}](?:[\p{L}\p{N}*]*[\p{L}\p{N}])?)\1(?![\p{L}\p{N}*])/gu;
 const LETTERS = "abcdefghijklmnopqrstuvwxyz".split("");
 const MAX_MASKS_PER_WORD = 2;
 /**
@@ -77,10 +88,19 @@ interface MaskBudget {
   words: number;
 }
 
-function hasBlockedMaskedWord(text: string, budget: MaskBudget): boolean {
+/** How a check reads asterisks wrapped around a whole word. */
+type EmphasisReading = "masks-too" | "emphasis-only";
+
+function hasBlockedMaskedWord(
+  text: string,
+  budget: MaskBudget,
+  emphasis: EmphasisReading,
+): boolean {
+  const unwrapped = text.replace(EMPHASIS, "$2").match(MASKED_WORD) ?? [];
+  const asWritten = emphasis === "masks-too" ? (text.match(MASKED_WORD) ?? []) : [];
   const words = new Set(
     // Only masks beside two or more letters can hide a word; `2*3` and `5*` can't.
-    (text.match(MASKED_WORD) ?? []).filter((word) => {
+    [...asWritten, ...unwrapped].filter((word) => {
       const stars = word.length - word.replaceAll("*", "").length;
       return stars <= MAX_MASKS_PER_WORD && word.replace(NON_LETTERS, "").length >= 2;
     }),
@@ -95,13 +115,17 @@ function hasBlockedMaskedWord(text: string, budget: MaskBudget): boolean {
   return false;
 }
 
-function isBlocked(text: string, budget: MaskBudget): boolean {
+function isBlocked(
+  text: string,
+  budget: MaskBudget,
+  emphasis: EmphasisReading = "masks-too",
+): boolean {
   const folded = fold(text);
   if (!folded.trim()) return false;
   if (matcher.hasMatch(folded)) return true;
   const joined = folded.replace(SPACED_RUN, (run) => run.replace(SEPARATORS, ""));
   if (joined !== folded && matcher.hasMatch(joined)) return true;
-  return hasBlockedMaskedWord(folded, budget);
+  return hasBlockedMaskedWord(folded, budget, emphasis);
 }
 
 /**
@@ -136,7 +160,30 @@ const FIELD_LABELS: Readonly<Record<BlockedPresetField["field"], string>> = {
   note: "A rule's note",
 };
 
-/** A sentence telling the owner what to change. */
-export function blockedFieldMessage(issue: BlockedPresetField): string {
-  return `${FIELD_LABELS[issue.field]} has language the public library doesn't allow. Change it and try again.`;
+function fieldText(preset: Preset, issue: BlockedPresetField): string {
+  if (issue.field !== "note") return preset[issue.field];
+  return preset.rules.find((rule) => rule.id === issue.ruleId)?.note ?? "";
+}
+
+/** True when asterisk-wrapped words are the whole reason `text` is refused. */
+function refusedOnlyForEmphasis(text: string): boolean {
+  if (fold(text).search(EMPHASIS) === -1) return false;
+  // Fresh budgets: a field can be refused only because earlier fields spent the shared one.
+  return (
+    isBlocked(text, { words: MAX_MASKED_WORDS }) &&
+    !isBlocked(text, { words: MAX_MASKED_WORDS }, "emphasis-only")
+  );
+}
+
+/**
+ * A sentence telling the owner what to change. When asterisk-wrapped words
+ * are the whole reason, it says so, since nothing else would tell them why
+ * "*AP*" was refused.
+ */
+export function blockedFieldMessage(issue: BlockedPresetField, preset: Preset): string {
+  const message = `${FIELD_LABELS[issue.field]} has language the public library doesn't allow.`;
+  if (refusedOnlyForEmphasis(fieldText(preset, issue))) {
+    return `${message} Asterisks around a word are read as hidden letters: remove them and try again.`;
+  }
+  return `${message} Change it and try again.`;
 }

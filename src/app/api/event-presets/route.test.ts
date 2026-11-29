@@ -15,10 +15,14 @@ vi.mock("../maps-session/lib/liveblocks-server", () => ({
 
 let ipCounter = 0;
 
-function publishRequest(body: unknown, ip = `10.2.0.${String(++ipCounter)}`): Request {
+function publishRequest(
+  body: unknown,
+  ip = `10.2.0.${String(++ipCounter)}`,
+  headers: Record<string, string> = {},
+): Request {
   return new Request("https://example.com/api/event-presets", {
     method: "POST",
-    headers: { "x-forwarded-for": ip, "content-type": "application/json" },
+    headers: { "x-forwarded-for": ip, "content-type": "application/json", ...headers },
     body: JSON.stringify(body),
   });
 }
@@ -157,6 +161,30 @@ describe("POST /api/event-presets (publish)", () => {
       expect(blocked.status).toBe(422);
     }
     expect((await POST(publishRequest({ preset: PRESET }, "9.9.9.7"))).status).toBe(200);
+  });
+
+  it("counts publishes that failed on Liveblocks' side, since one may have left a room", async () => {
+    const { mock } = mockLiveblocks();
+    mock.initializeStorageDocument.mockRejectedValue(new Error("boom"));
+    mock.deleteRoom.mockRejectedValue(new Error("boom"));
+    const statuses: number[] = [];
+    for (let i = 0; i < 6; i++) {
+      statuses.push((await POST(publishRequest({ preset: PRESET }, "9.9.9.5"))).status);
+    }
+    expect(statuses).toEqual([500, 500, 500, 500, 500, 429]);
+  });
+
+  it("refuses cross-site and non-JSON publishes without touching Liveblocks", async () => {
+    const { mock } = mockLiveblocks();
+    for (const headers of [
+      { "sec-fetch-site": "cross-site" },
+      { "sec-fetch-site": "same-site" },
+      { "content-type": "text/plain" },
+    ]) {
+      const response = await POST(publishRequest({ preset: PRESET }, undefined, headers));
+      expect(response.status, JSON.stringify(headers)).toBe(403);
+    }
+    expect(mock.createRoom).not.toHaveBeenCalled();
   });
 });
 

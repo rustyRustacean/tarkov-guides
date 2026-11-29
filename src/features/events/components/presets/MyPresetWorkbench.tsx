@@ -19,6 +19,7 @@ import {
   useMyPresets,
 } from "../../lib/my-presets-storage";
 import { emptyKit, parsePreset } from "../../lib/preset-schema";
+import { replaceAddress } from "../../lib/share-codec";
 import { EventUnavailable } from "../EventUnavailable";
 import { PublishPresetDialog } from "../library/PublishPresetDialog";
 
@@ -80,8 +81,8 @@ export function MyPresetWorkbench({ id: initialId }: { id: string | null }) {
     setDraft(null);
     if (clean.id !== id) {
       setId(clean.id);
-      // Native history: the address follows without a navigation (Next keeps its router in sync).
-      window.history.replaceState(window.history.state, "", myPresetEditPath(clean.id));
+      // No navigation: it would remount the keyed editor (replaceAddress keeps the router in step).
+      replaceAddress(myPresetEditPath(clean.id));
     }
     toast({ message: `Saved ${clean.name}` });
     return clean;

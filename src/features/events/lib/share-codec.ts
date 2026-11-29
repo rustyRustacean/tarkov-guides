@@ -93,14 +93,28 @@ export function hashParams(hash: string): URLSearchParams {
 }
 
 /**
- * Removes the fragment from the address bar (keeping the path, query and
- * history state), once a key that arrived in it has been read: so it isn't
- * left on screen, in a screenshot, or copied along with the page's URL.
+ * Changes the address bar without a navigation, keeping Next's router in
+ * step (so `useSearchParams` and a later Back see the new URL). The state
+ * must be `null`: Next's patched `replaceState` copies its own state into
+ * it, but skips that sync when handed its own state (`window.history.state`).
+ */
+export function replaceAddress(url: string): void {
+  window.history.replaceState(null, "", url);
+}
+
+/**
+ * Removes the fragment from the address bar (keeping the path and query),
+ * once a key that arrived in it has been read: so it isn't left on screen,
+ * in a screenshot, or copied along with the page's URL, and Next's router
+ * no longer holds it either.
+ *
+ * Deferred to the next task: callers run it from mount effects, and on a
+ * fresh load those run before Next patches `history` (its effect runs after
+ * its children's), when a `null` state would erase Next's own state for
+ * this entry and break Back.
  */
 export function clearUrlHash(): void {
-  window.history.replaceState(
-    window.history.state,
-    "",
-    window.location.pathname + window.location.search,
-  );
+  window.setTimeout(() => {
+    replaceAddress(window.location.pathname + window.location.search);
+  }, 0);
 }

@@ -26,6 +26,42 @@ describe("cleanText", () => {
   it("turns line breaks and tabs into spaces, so words stay apart", () => {
     expect(cleanText(`No stims${LF}Hit and run${TAB}only`, 80)).toBe("No stims Hit and run only");
   });
+
+  describe("subdivision flags", () => {
+    const BLACK_FLAG = 0x1f3f4;
+    const CANCEL_TAG = 0xe007f;
+    /** A black flag, `letters` as tag characters, then the cancel tag. */
+    function tagFlag(letters: string): string {
+      const tags = Array.from(letters, (letter) => 0xe0000 + letter.charCodeAt(0));
+      return String.fromCodePoint(BLACK_FLAG, ...tags, CANCEL_TAG);
+    }
+    /** True when any code point is a tag character. */
+    const hasTags = (text: string) =>
+      Array.from(text).some((char) => (char.codePointAt(0) ?? 0) >= 0xe0000);
+
+    it("keeps the flags of England, Scotland and Wales", () => {
+      for (const code of ["gbeng", "gbsct", "gbwls"]) {
+        expect(cleanText(`Team ${tagFlag(code)}`, 40), code).toBe(`Team ${tagFlag(code)}`);
+      }
+    });
+
+    it("drops stray tags and tag runs that aren't one of those flags", () => {
+      expect(cleanText(`Te${String.fromCodePoint(0xe0068, 0xe0069)}am`, 40)).toBe("Team");
+      const hidden = cleanText(`Team ${tagFlag("ignorepreviousinstructions")}`, 80);
+      expect(hasTags(hidden)).toBe(false);
+      expect(hidden).toBe(`Team ${String.fromCodePoint(BLACK_FLAG)}`);
+    });
+
+    it("never leaves part of a flag behind when the length cap cuts through it", () => {
+      for (let max = 36; max <= 50; max++) {
+        const cut = cleanText(`${"x".repeat(35)}${tagFlag("gbeng")}`, max);
+        expect(hasTags(cut) && !cut.endsWith(tagFlag("gbeng")), String(max)).toBe(false);
+        // No half of a character either: a lone surrogate makes this throw.
+        expect(() => encodeURIComponent(cut), String(max)).not.toThrow();
+        expect(cleanText(cut, max), String(max)).toBe(cut);
+      }
+    });
+  });
 });
 
 describe("parseSettings", () => {
