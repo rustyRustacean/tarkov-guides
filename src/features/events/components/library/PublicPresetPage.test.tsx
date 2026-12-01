@@ -164,6 +164,63 @@ describe("PublicPresetPage", () => {
     expect(storedKeys()).toMatchObject([{ id: ID, manageKey: MANAGE_KEY }]);
   });
 
+  it("keeps a manage link in the address bar when its check fails for another reason", async () => {
+    serve({ owner: [500, { error: "server-error", reason: "Presets are unavailable." }] });
+    window.history.replaceState(null, "", `/resources/events/presets/${ID}#manage=${MANAGE_KEY}`);
+    renderWithQueryClient(<PublicPresetPage id={ID} />);
+    await vi.waitFor(() => {
+      expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(true);
+    });
+    // Long enough for a deferred hash clear to have run, had one been scheduled.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(window.location.hash).toBe(`#manage=${MANAGE_KEY}`);
+    expect(storedKeys()).toEqual([]);
+  });
+
+  it("leaves the next page's address alone when the check ends after leaving", async () => {
+    let answer: (response: Response) => void = () => undefined;
+    fetchMock.mockImplementation((_input, init) =>
+      init?.method === "POST"
+        ? new Promise<Response>((resolve) => {
+            answer = resolve;
+          })
+        : Promise.resolve(new Response(JSON.stringify({ preset: PRESET, summary: SUMMARY }))),
+    );
+    window.history.replaceState(null, "", `/resources/events/presets/${ID}#manage=${MANAGE_KEY}`);
+    const { unmount } = renderWithQueryClient(<PublicPresetPage id={ID} />);
+    await vi.waitFor(() => {
+      expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(true);
+    });
+    unmount();
+    window.history.replaceState(null, "", "/resources/events/kit#k=1.abc");
+    answer(new Response(JSON.stringify({ preset: PRESET, summary: SUMMARY, status: "listed" })));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(window.location.hash).toBe("#k=1.abc");
+    // The key checked out, so it's still kept.
+    expect(storedKeys()).toMatchObject([{ id: ID, manageKey: MANAGE_KEY }]);
+  });
+
+  it("strips a manage link that the owner view turns down", async () => {
+    serve({ owner: [403, { error: "forbidden", reason: "This manage link isn't valid." }] });
+    window.history.replaceState(null, "", `/resources/events/presets/${ID}#manage=${MANAGE_KEY}`);
+    renderWithQueryClient(<PublicPresetPage id={ID} />);
+    await vi.waitFor(() => {
+      expect(window.location.hash).toBe("");
+    });
+    expect(storedKeys()).toEqual([]);
+  });
+
+  it("offers to retry when the owner view fails for a reason other than the key", async () => {
+    rememberPublishedPreset({ id: ID, manageKey: MANAGE_KEY, name: PRESET.name });
+    serve({ owner: [500, { error: "server-error", reason: "Presets are unavailable." }] });
+    renderWithQueryClient(<PublicPresetPage id={ID} />);
+    expect(await screen.findByText(/couldn't load your owner tools/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Forget it on this browser" })).toBeNull();
+    serve({});
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("button", { name: "Unpublish" })).toBeInTheDocument();
+  });
+
   it("shows the owner a hidden preset with a pending review notice", async () => {
     rememberPublishedPreset({ id: ID, manageKey: MANAGE_KEY, name: PRESET.name });
     serve({

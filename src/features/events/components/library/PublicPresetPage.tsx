@@ -52,41 +52,75 @@ const PresetEditor = dynamic(() => import("../presets/PresetEditor").then((m) =>
   loading: () => <p className="text-muted-foreground text-sm">Loading the editor...</p>,
 });
 
+/** True when the server answered that this key or preset won't work, not that it couldn't check. */
+function isKeyRefused(failure: unknown): failure is PublicPresetError {
+  return failure instanceof PublicPresetError && (failure.status === 403 || failure.notFound);
+}
+
 /** What a failed manage link check tells the person who opened it. */
 function manageLinkFailure(failure: unknown): string {
-  if (failure instanceof PublicPresetError && failure.status === 403) {
-    return "That manage link doesn't work for this preset.";
+  if (isKeyRefused(failure)) {
+    return failure.notFound
+      ? "That preset isn't in the library any more."
+      : "That manage link doesn't work for this preset.";
   }
-  return failure instanceof Error
-    ? failure.message
-    : "Couldn't check that manage link. Try opening it again.";
+  return "Couldn't check that manage link. Reload the page to try again.";
 }
 
 /**
- * Reads an owner's manage link once: the key (`#manage=`) is stripped from
- * the address bar, so it isn't left on screen, in a screenshot, or copied
- * along with the page's URL. It's checked against the owner view before
- * this browser keeps it, so a wrong or malicious link can't add a broken
- * entry or replace a key that works; the check's answer also fills the
- * owner view and the remembered name.
+ * Reads an owner's manage link once. It's checked against the owner view
+ * before this browser keeps it, so a wrong or malicious link can't add a
+ * broken entry or replace a key that works; the check's answer also fills
+ * the owner view and the remembered name. The key (`#manage=`) is then
+ * stripped from the address bar, so it isn't left on screen, in a
+ * screenshot, or copied along with the page's URL. Only a definite answer
+ * strips it: when the check couldn't run (offline, rate limited, a server
+ * error), the link stays so a reload tries again, since it may be the only
+ * copy.
  */
 function useManageLinkFromHash(id: string): void {
   const cache = usePublicPresetCache(id);
   useEffect(() => {
     const key = manageKeyFromHash(window.location.hash);
     if (!key) return;
-    clearUrlHash();
-    if (publishedPresetKey(id) === key) return;
+    if (publishedPresetKey(id) === key) {
+      clearUrlHash();
+      return;
+    }
+    // Set once this page is left: the address bar then belongs to another page.
+    let left = false;
     fetchOwnedPreset(id, key).then(
       (owned) => {
+        // A key that checks out is kept wherever the person is by now.
         rememberPublishedPreset({ id, manageKey: key, name: owned.preset.name });
         cache.seed(owned);
+        if (!left) clearUrlHash();
       },
       (failure: unknown) => {
+        if (left) return;
+        if (isKeyRefused(failure)) clearUrlHash();
         toast({ message: manageLinkFailure(failure) });
       },
     );
+    return () => {
+      left = true;
+    };
   }, [id, cache]);
+}
+
+/** Shown to an owner whose owner view failed for a reason other than the key: a retry, not "forget it". */
+function OwnerViewUnavailable({ onRetry }: { onRetry: () => void }) {
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-status-amber text-sm">
+        Couldn&apos;t load your owner tools for this preset. Your manage link is still saved in this
+        browser.
+      </p>
+      <Button variant="outline" className="self-start" onClick={onRetry}>
+        Try again
+      </Button>
+    </div>
+  );
 }
 /** Shown to an owner whose manage key no longer works: the preset is gone, or the key is wrong. */
 function StaleManageKey({ id, gone }: { id: string; gone: boolean }) {
@@ -134,6 +168,10 @@ export function PublicPresetPage({ id }: { id: string }) {
     manageKey !== null &&
     ownerFailure !== null &&
     (ownerFailure.notFound || ownerFailure.status === 403);
+  const ownerUnavailable = manageKey !== null && owner.isError && !staleKey;
+  const retryOwner = () => {
+    void owner.refetch();
+  };
   const data = owner.data ?? visitor.data;
 
   if (!data) {
@@ -154,6 +192,7 @@ export function PublicPresetPage({ id }: { id: string }) {
           }
         />
         {staleKey && <StaleManageKey id={id} gone={ownerFailure.notFound} />}
+        {ownerUnavailable && <OwnerViewUnavailable onRetry={retryOwner} />}
       </div>
     );
   }
@@ -176,6 +215,7 @@ export function PublicPresetPage({ id }: { id: string }) {
           </p>
         )}
         {staleKey && <StaleManageKey id={id} gone={ownerFailure.notFound} />}
+        {ownerUnavailable && <OwnerViewUnavailable onRetry={retryOwner} />}
       </header>
 
       <VisitorActions id={id} preset={preset} isOwner={owner.data !== undefined} />
