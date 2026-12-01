@@ -1,8 +1,8 @@
 /**
  * True when a request can only have come from this site's own pages. For
- * routes that write without any key (publishing or reporting a preset),
- * where another site could otherwise make its visitors' browsers send the
- * write from many real IPs.
+ * routes that write without any key (creating an event, publishing or
+ * reporting a preset), where another site could otherwise make its
+ * visitors' browsers send the write from many real IPs.
  *
  * Two checks, either of which stops a cross-site request:
  * - `Sec-Fetch-Site` (sent by every current browser) must be absent or

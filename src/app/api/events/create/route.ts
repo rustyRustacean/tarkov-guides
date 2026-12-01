@@ -6,6 +6,7 @@ import { parseEventDocument } from "@/features/events/lib/event-schema";
 import { asJson } from "@/features/events/room/event-storage";
 
 import { readJsonObject } from "../../lib/read-json";
+import { isSameOriginJsonRequest } from "../../lib/same-origin";
 import { generateSecretKey, hashSecretKey } from "../../lib/secrets";
 import { getLiveblocksServerClient } from "../../maps-session/lib/liveblocks-server";
 import { checkRateLimit, clientIpFrom } from "../../maps-session/rate-limit";
@@ -53,8 +54,15 @@ function seedEventStorage(
  * The room is created with no default access: the only way in is a token
  * from `../token`, which needs the edit key. Viewers never connect at all,
  * they read `../[code]/snapshot`.
+ *
+ * It needs no key, so like publishing a preset it takes same-origin JSON
+ * only (`isSameOriginJsonRequest`): another site can't make its visitors'
+ * browsers create events from many real IPs, around the per-IP limit.
  */
 export async function POST(request: Request): Promise<NextResponse> {
+  if (!isSameOriginJsonRequest(request)) {
+    return errorResponse(403, "forbidden", "Events can only be created from this site.");
+  }
   const ip = clientIpFrom(request);
   if (!checkRateLimit(`event-create:${ip}`, 5, 10 * 60_000)) {
     return errorResponse(

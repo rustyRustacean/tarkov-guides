@@ -39,7 +39,7 @@ Nothing derived is stored. `lib/scoring.ts` recomputes every leaderboard from th
 
 ## Data and access
 
-Each event is a Liveblocks room, `events:<code>` (Architecture, "Persistence"). The server creates it (`/api/events/create`): it picks a 10-character code and a separate 256-bit edit key, keeps only the key's SHA-256 in room metadata, and seeds the room's storage. The room has no default access.
+Each event is a Liveblocks room, `events:<code>` (Architecture, "Persistence"). The server creates it (`/api/events/create`): it picks a 10-character code and a separate 256-bit edit key, keeps only the key's SHA-256 in room metadata, and seeds the room's storage. The room has no default access. Creating needs no key, so the route takes same-origin JSON only: another site can't make its visitors create events from their IPs.
 
 - **Editors** connect live. `/api/events/token` checks the edit key against the stored hash and grants `room:write`. Raid entries are keyed by team, mode and raid, so two scorers filling the same raid write one entry, never two.
 - **Viewers never connect.** The view page and overlay poll `/api/events/<code>/snapshot` every 5 seconds. It reads the room server side, re-validates it, and drops the activity log. `CDN-Cache-Control` lets the CDN reuse a snapshot for 5 seconds, so a big audience costs one Liveblocks read per 5 seconds and zero Liveblocks users. Browsers must revalidate every poll (`Cache-Control: max-age=0`); `stale-while-revalidate` in the plain header made viewers lag about 14 seconds behind.
