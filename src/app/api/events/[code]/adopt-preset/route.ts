@@ -28,15 +28,17 @@ interface Context {
 const MAX_BODY_BYTES = 1_000;
 
 /**
- * Adoption flags an event room keeps (`adopted:<presetId>`). Liveblocks
+ * Adoption flags an event room keeps (`adopted_<presetId>`). Liveblocks
  * allows 50 metadata keys and the event uses 3, and an event holds at most
  * 20 presets at once, so 40 leaves room for presets removed and replaced.
  * Past it, adopting still works but stops counting.
  */
 const MAX_ADOPTION_FLAGS = 40;
+/** Liveblocks metadata keys must be identifiers, so no colon here. */
+const ADOPTION_FLAG_PREFIX = "adopted_";
 
 function adoptionFlag(presetId: string): string {
-  return `adopted:${presetId}`;
+  return `${ADOPTION_FLAG_PREFIX}${presetId}`;
 }
 
 /**
@@ -86,7 +88,7 @@ export async function POST(request: Request, ctx: Context): Promise<NextResponse
       return notFound();
     }
 
-    const flags = Object.keys(event.metadata).filter((key) => key.startsWith("adopted:"));
+    const flags = Object.keys(event.metadata).filter((key) => key.startsWith(ADOPTION_FLAG_PREFIX));
     const counted =
       !(adoptionFlag(presetId) in event.metadata) && flags.length < MAX_ADOPTION_FLAGS;
     if (counted) {

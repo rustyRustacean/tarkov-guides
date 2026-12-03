@@ -1,7 +1,7 @@
 "use client";
 
 import { ClipboardCheck, Copy, Globe, Trash2 } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 
 import { copyToClipboard } from "@/shared/lib/clipboard";
@@ -37,8 +37,13 @@ async function standaloneLink(preset: Preset): Promise<string> {
  * or to share on its own as a kit check link. Saving never publishes it
  * anywhere.
  */
-export function MyPresetWorkbench({ id: initialId }: { id: string | null }) {
+export function MyPresetWorkbench({ id: idFromPage }: { id: string | null }) {
   const router = useRouter();
+  // Back to this page after a new preset's first save brings back the render
+  // Next cached for the address without `?id=`, so the page passes no id; the
+  // address bar (kept in step by replaceAddress) still has it.
+  const idFromAddress = useSearchParams().get("id");
+  const initialId = idFromPage ?? idFromAddress;
   const { index, isPending } = useItemCatalog();
   const names = useNamer(index);
   const myPresets = useMyPresets();

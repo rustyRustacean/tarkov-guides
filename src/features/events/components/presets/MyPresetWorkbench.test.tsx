@@ -13,6 +13,8 @@ const replace = vi.fn();
 const router = { push: vi.fn(), replace };
 vi.mock("next/navigation", () => ({
   useRouter: () => router,
+  // Next's own search params follow the address bar once replaceAddress has synced it.
+  useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 vi.mock("@/shared/lib/tarkov-api/use-tarkov-game-data", () => ({
   useTarkovGameData: () => ({ data: { items: [] }, isPending: false }),
@@ -43,6 +45,8 @@ describe("MyPresetWorkbench publishing", () => {
   afterEach(() => {
     deleteMyPreset(SAVED.id);
     replace.mockReset();
+    // The workbench reads `?id=` from the address, so no test may leave one behind.
+    window.history.replaceState(null, "", "/");
   });
 
   it("saves a new preset and opens the publish dialog without remounting", async () => {
@@ -57,6 +61,15 @@ describe("MyPresetWorkbench publishing", () => {
     ).toBeInTheDocument();
     expect(replace).not.toHaveBeenCalled();
   });
+  // Back to the page after its first save: Next restores the render it cached
+  // for the id-less address, so the id only comes from the address bar.
+  it("opens the saved preset when the address has its id but the page passed none", () => {
+    window.history.replaceState(null, "", `/resources/events/my-presets/edit?id=${SAVED.id}`);
+    render(<MyPresetWorkbench id={null} />);
+    expect(screen.getByRole("heading", { name: "Edit preset" })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue(SAVED.name);
+  });
+
   it("opens the publish dialog straight away for a saved preset", async () => {
     render(<MyPresetWorkbench id={SAVED.id} />);
     fireEvent.click(screen.getByRole("button", { name: "Publish" }));

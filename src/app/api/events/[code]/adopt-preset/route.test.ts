@@ -74,9 +74,12 @@ function mockLiveblocks(
       if (!rooms[id]) throw await notFound();
       return { version: 1, preset: PRESET };
     }),
-    updateRoom: vi.fn((id: string, update: { metadata: Metadata }) => {
+    updateRoom: vi.fn(async (id: string, update: { metadata: Metadata }) => {
+      // Liveblocks refuses metadata keys that aren't identifiers ("adopted:x" is refused).
+      if (Object.keys(update.metadata).some((key) => !/^[A-Za-z_][A-Za-z0-9_]*$/.test(key))) {
+        throw await LiveblocksError.from(new Response("Must be valid identifier", { status: 422 }));
+      }
       Object.assign(rooms[id] ?? {}, update.metadata);
-      return Promise.resolve();
     }),
   };
   vi.mocked(getLiveblocksServerClient).mockReturnValue(mock as never);
@@ -105,7 +108,7 @@ describe("POST /api/events/[code]/adopt-preset", () => {
     const again = await POST(adopt(), ctx());
     expect(await again.json()).toMatchObject({ counted: false });
     expect(rooms[`preset:${PRESET_ID}`]?.uses).toBe("5");
-    expect(rooms[`events:${CODE}`]?.[`adopted:${PRESET_ID}`]).toEqual(expect.any(String));
+    expect(rooms[`events:${CODE}`]?.[`adopted_${PRESET_ID}`]).toEqual(expect.any(String));
   });
 
   it("never loses the use when the flag write fails: a retry counts it", async () => {
@@ -154,7 +157,7 @@ describe("POST /api/events/[code]/adopt-preset", () => {
 
   it("still adopts, without counting, once the event's metadata is full of flags", async () => {
     const flags = Object.fromEntries(
-      Array.from({ length: 40 }, (_, i) => [`adopted:${String(i).padStart(10, "k")}`, "x"]),
+      Array.from({ length: 40 }, (_, i) => [`adopted_${String(i).padStart(10, "k")}`, "x"]),
     );
     const { rooms } = mockLiveblocks({ eventExtra: flags });
     const response = await POST(adopt(), ctx());
