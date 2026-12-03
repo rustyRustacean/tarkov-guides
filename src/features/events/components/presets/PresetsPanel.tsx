@@ -1,6 +1,6 @@
 "use client";
 
-import { BookmarkPlus, ClipboardCheck, Pencil, Plus, Trash2 } from "lucide-react";
+import { BookmarkPlus, ClipboardCheck, Globe, Pencil, Plus, Trash2 } from "lucide-react";
 import { useId, useState } from "react";
 
 import { Button } from "@/shared/ui/button/Button";
@@ -22,8 +22,11 @@ import { blankPreset, newId } from "../../lib/defaults";
 import { EVENT_LIMITS } from "../../lib/event-schema";
 import { eventKitPath } from "../../lib/kit-links";
 import { saveMyPreset, useMyPresets } from "../../lib/my-presets-storage";
+import { eventPresetSourceId } from "../../lib/my-published-presets-storage";
 import { parsePreset } from "../../lib/preset-schema";
 import { INPUT_CLASS, LABEL_CLASS } from "../event-ui";
+import { PublicLibraryPicker } from "../library/PublicLibraryPicker";
+import { PublishPresetDialog } from "../library/PublishPresetDialog";
 
 import { PresetEditor } from "./PresetEditor";
 import { PresetSummary } from "./PresetSummary";
@@ -49,17 +52,21 @@ function assignments(doc: EventDocument): Map<string, string[]> {
 /**
  * The event's role presets (e.g. "Bolt-action specialist" and "DMR
  * specialist" for a duo). Everyone can read them and open the kit checker
- * for a role; editors add, edit and remove them, starting blank or from a
- * preset saved in this browser. Players get their role on the Teams tab.
+ * for a role; editors add, edit and remove them, starting blank, from a
+ * preset saved in this browser, or from the public library (which needs the
+ * event's edit key, to count the use). Players get their role on the Teams
+ * tab.
  */
 export function PresetsPanel({
   doc,
   code,
   editor,
+  editKey,
 }: {
   doc: EventDocument;
   code: string;
   editor?: EventEditor;
+  editKey?: string;
 }) {
   const { index, isPending, isError } = useItemCatalog();
   const names = useNamer(index);
@@ -67,6 +74,7 @@ export function PresetsPanel({
   const [draft, setDraft] = useState<Preset | null>(null);
   const [fromMine, setFromMine] = useState("");
   const [pendingDelete, setPendingDelete] = useState<Preset | null>(null);
+  const [publishing, setPublishing] = useState<Preset | null>(null);
   const fromMineId = useId();
   const presets = Object.values(doc.presets);
   const assigned = assignments(doc);
@@ -128,6 +136,20 @@ export function PresetsPanel({
             <Plus className="size-4" aria-hidden="true" />
             New role preset
           </Button>
+          {editKey && (
+            <PublicLibraryPicker
+              code={code}
+              editKey={editKey}
+              onAdopt={(adopted) => {
+                // A fresh id, like a copy from My presets: the event's copy is its own.
+                editor.upsertPreset(
+                  { ...adopted, id: newId() },
+                  `Added role preset ${adopted.name} from the public library`,
+                );
+                toast({ message: `Added ${adopted.name}` });
+              }}
+            />
+          )}
           {myPresets.length > 0 && (
             <div className="flex items-end gap-2">
               <div className="flex flex-col gap-1">
@@ -228,6 +250,16 @@ export function PresetsPanel({
                     </Button>
                     <Button
                       size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setPublishing(preset);
+                      }}
+                    >
+                      <Globe className="size-4" aria-hidden="true" />
+                      Publish
+                    </Button>
+                    <Button
+                      size="sm"
                       variant="ghost"
                       onClick={() => {
                         setPendingDelete(preset);
@@ -243,6 +275,16 @@ export function PresetsPanel({
           ))}
         </div>
       )}
+
+      <PublishPresetDialog
+        preset={publishing}
+        sourceId={publishing ? eventPresetSourceId(code, publishing.id) : ""}
+        index={index}
+        names={names}
+        onClose={() => {
+          setPublishing(null);
+        }}
+      />
 
       <Dialog
         open={pendingDelete !== null}

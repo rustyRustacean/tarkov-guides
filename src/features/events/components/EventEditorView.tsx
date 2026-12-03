@@ -22,7 +22,7 @@ import {
 import { useEventEditor, useLiveEventDocument } from "../room/use-event-editor";
 
 import { INPUT_CLASS, LABEL_CLASS } from "./event-ui";
-import { EventUnavailable } from "./EventViewer";
+import { EventUnavailable } from "./EventUnavailable";
 import { EventWorkspace } from "./EventWorkspace";
 
 import type { SubmitEvent } from "react";

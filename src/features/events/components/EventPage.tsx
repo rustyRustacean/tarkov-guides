@@ -4,6 +4,7 @@ import { useEffect } from "react";
 
 import { editKeyFromHash } from "../lib/event-code";
 import { rememberEvent, useRememberedEditKey } from "../lib/my-events-storage";
+import { clearUrlHash } from "../lib/share-codec";
 
 import { EventEditorView } from "./EventEditorView";
 import { EventViewer } from "./EventViewer";
@@ -22,11 +23,7 @@ export function EventPage({ code, viewOnly }: { code: string; viewOnly: boolean 
     const key = editKeyFromHash(window.location.hash);
     if (!key) return;
     rememberEvent({ code, editKey: key, name: "" });
-    window.history.replaceState(
-      window.history.state,
-      "",
-      window.location.pathname + window.location.search,
-    );
+    clearUrlHash();
   }, [code]);
 
   if (editKey && !viewOnly) return <EventEditorView key={editKey} code={code} editKey={editKey} />;

@@ -1,6 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { hashParams, MAX_PACKED_LENGTH, packForLink, unpackFromLink } from "./share-codec";
+import {
+  clearUrlHash,
+  hashParams,
+  MAX_PACKED_LENGTH,
+  packForLink,
+  replaceAddress,
+  unpackFromLink,
+} from "./share-codec";
 
 describe("share codec", () => {
   it("round-trips a value through a URL-safe string", async () => {
@@ -34,5 +41,38 @@ describe("share codec", () => {
     const params = hashParams("#p=1.abc&k=1.def");
     expect(params.get("p")).toBe("1.abc");
     expect(params.get("k")).toBe("1.def");
+  });
+});
+
+describe("address bar writes", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  // Next's patched replaceState skips its router sync when handed its own
+  // state (`__NA`), so these must pass null and let Next copy its state.
+  it("replaces the address without handing Next its own history state", () => {
+    window.history.replaceState({ __NA: true }, "", "/resources/events/my-presets/edit");
+    const replace = vi.spyOn(window.history, "replaceState");
+    replaceAddress("/resources/events/my-presets/edit?id=p1");
+    expect(replace).toHaveBeenCalledWith(null, "", "/resources/events/my-presets/edit?id=p1");
+    expect(window.location.search).toBe("?id=p1");
+  });
+
+  // Called from mount effects, which on a fresh load run before Next patches
+  // history: a null state written then would erase Next's state for the entry.
+  it("clears the fragment after the current task, keeping the path and query", () => {
+    vi.useFakeTimers();
+    try {
+      window.history.replaceState({ __NA: true }, "", "/resources/events/presets/x?a=1#manage=k");
+      const replace = vi.spyOn(window.history, "replaceState");
+      clearUrlHash();
+      expect(replace).not.toHaveBeenCalled();
+      vi.runAllTimers();
+      expect(replace).toHaveBeenCalledWith(null, "", "/resources/events/presets/x?a=1");
+      expect(window.location.hash).toBe("");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

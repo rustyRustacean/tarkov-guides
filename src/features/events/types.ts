@@ -233,6 +233,8 @@ export interface Preset {
   name: string;
   description: string;
   rules: PresetRule[];
+  /** Set on a copy adopted from the public library: the published preset's id. */
+  sourcePublicId?: string;
 }
 
 /** Worn gear slots, in the in-game equipment screen's order. */

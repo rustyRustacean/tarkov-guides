@@ -1,6 +1,6 @@
 "use client";
 
-import { FileUp, Plus } from "lucide-react";
+import { FileUp, Library, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 
@@ -9,14 +9,18 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/sha
 import { TransitionLink } from "@/shared/ui/transition-link/TransitionLink";
 
 import { useNow } from "../hooks/use-now";
+import { usePublicPresets } from "../hooks/use-public-presets";
 import { createEvent } from "../lib/create-event";
 import { eventViewPath } from "../lib/event-code";
 import { parseEventImport } from "../lib/export";
 import { forgetEvent, useRememberedEvents } from "../lib/my-events-storage";
-import { deleteMyPreset, useMyPresets } from "../lib/my-presets-storage";
+import { deleteMyPreset, myPresetEditPath, useMyPresets } from "../lib/my-presets-storage";
+import { forgetPublishedPreset, usePublishedPresets } from "../lib/my-published-presets-storage";
+import { PUBLIC_LIBRARY_PATH, publicPresetPath } from "../lib/public-presets";
 
 import { formatAgo } from "./event-ui";
-import { myPresetEditPath } from "./presets/MyPresetWorkbench";
+import { rulesLabel } from "./library/library-ui";
+import { PublicPresetRow } from "./library/PublicPresetLibrary";
 
 /** Imports can't be bigger than the create route accepts. */
 const MAX_IMPORT_BYTES = 1_000_000;
@@ -77,6 +81,36 @@ function ImportButton() {
   );
 }
 
+/** One row of a landing-page list: a name linking to its page, a detail, and one action. */
+function ListRow({
+  href,
+  label,
+  meta,
+  action,
+  onAction,
+}: {
+  href: string;
+  label: string;
+  meta?: string;
+  action: string;
+  onAction: () => void;
+}) {
+  return (
+    <li className="flex flex-wrap items-center gap-3 px-4 py-3">
+      <TransitionLink
+        href={href}
+        className="min-w-0 flex-1 font-medium break-words hover:underline"
+      >
+        {label}
+      </TransitionLink>
+      {meta && <span className="text-muted-foreground text-xs">{meta}</span>}
+      <Button size="sm" variant="ghost" onClick={onAction}>
+        {action}
+      </Button>
+    </li>
+  );
+}
+
 /** The events landing page: start or import an event, and reopen the ones this browser can edit. */
 export function EventsHome() {
   const events = useRememberedEvents();
@@ -128,32 +162,24 @@ export function EventsHome() {
         ) : (
           <ul className="border-border divide-border divide-y rounded-lg border">
             {events.map((event) => (
-              <li key={event.code} className="flex flex-wrap items-center gap-3 px-4 py-3">
-                <TransitionLink
-                  href={eventViewPath(event.code)}
-                  className="min-w-0 flex-1 font-medium hover:underline"
-                >
-                  {event.name}
-                </TransitionLink>
-                <span className="text-muted-foreground text-xs">
-                  Added {formatAgo(event.savedAt, now)}
-                </span>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => {
-                    forgetEvent(event.code);
-                  }}
-                >
-                  Forget
-                </Button>
-              </li>
+              <ListRow
+                key={event.code}
+                href={eventViewPath(event.code)}
+                label={event.name}
+                meta={`Added ${formatAgo(event.savedAt, now)}`}
+                action="Forget"
+                onAction={() => {
+                  forgetEvent(event.code);
+                }}
+              />
             ))}
           </ul>
         )}
       </section>
 
       <MyPresetsSection />
+      <PublishedPresetsSection />
+      <LibraryTeaser />
     </div>
   );
 }
@@ -182,26 +208,82 @@ function MyPresetsSection() {
       {presets.length > 0 && (
         <ul className="border-border divide-border divide-y rounded-lg border">
           {presets.map((preset) => (
-            <li key={preset.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-              <TransitionLink
-                href={myPresetEditPath(preset.id)}
-                className="min-w-0 flex-1 font-medium hover:underline"
-              >
-                {preset.name}
-              </TransitionLink>
-              <span className="text-muted-foreground text-xs">
-                {preset.rules.length} {preset.rules.length === 1 ? "rule" : "rules"}
-              </span>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => {
-                  deleteMyPreset(preset.id);
-                }}
-              >
-                Delete
-              </Button>
-            </li>
+            <ListRow
+              key={preset.id}
+              href={myPresetEditPath(preset.id)}
+              label={preset.name}
+              meta={rulesLabel(preset.rules.length)}
+              action="Delete"
+              onAction={() => {
+                deleteMyPreset(preset.id);
+              }}
+            />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** The public presets this browser can manage (it holds their manage keys). Hidden when there are none. */
+function PublishedPresetsSection() {
+  const published = usePublishedPresets();
+  if (published.length === 0) return null;
+  return (
+    <section aria-labelledby="published-presets" className="flex flex-col gap-3">
+      <h2 id="published-presets" className="font-display text-xl font-bold">
+        Your published presets
+      </h2>
+      <p className="text-muted-foreground text-sm">
+        Presets you published from this browser. Open one to edit or unpublish it. Forget removes
+        its manage key from this browser only; without the manage link you can&apos;t manage it
+        again.
+      </p>
+      <ul className="border-border divide-border divide-y rounded-lg border">
+        {published.map((entry) => (
+          <ListRow
+            key={entry.id}
+            href={publicPresetPath(entry.id)}
+            label={entry.name}
+            action="Forget"
+            onAction={() => {
+              forgetPublishedPreset(entry.id);
+            }}
+          />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** How many of the library's most used presets the landing page shows. */
+const TEASER_SIZE = 5;
+
+/** The public preset library's most used presets, and the way in. */
+function LibraryTeaser() {
+  const { data } = usePublicPresets();
+  const top = (data ?? []).slice(0, TEASER_SIZE);
+  return (
+    <section aria-labelledby="preset-library" className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <h2 id="preset-library" className="font-display mr-auto text-xl font-bold">
+          Preset library
+        </h2>
+        <Button asChild variant="outline" size="sm">
+          <TransitionLink href={PUBLIC_LIBRARY_PATH}>
+            <Library className="size-4" aria-hidden="true" />
+            Browse the library
+          </TransitionLink>
+        </Button>
+      </div>
+      <p className="text-muted-foreground text-sm">
+        Role presets other organizers shared, most used first. Open one to check a kit against it,
+        save a copy to My presets, or start a role from one on your event&apos;s Presets tab.
+      </p>
+      {top.length > 0 && (
+        <ul className="border-border divide-border divide-y rounded-lg border">
+          {top.map((preset) => (
+            <PublicPresetRow key={preset.id} preset={preset} />
           ))}
         </ul>
       )}

@@ -11,7 +11,7 @@ import { useHashKit } from "../../hooks/use-hash-kit";
 import { useNamer } from "../../hooks/use-namer";
 import { eventViewPath } from "../../lib/event-code";
 import { eventKitPath, kitHash, STANDALONE_KIT_PATH } from "../../lib/kit-links";
-import { EventUnavailable } from "../EventViewer";
+import { EventUnavailable } from "../EventUnavailable";
 
 import { KitBuilder } from "./KitBuilder";
 
