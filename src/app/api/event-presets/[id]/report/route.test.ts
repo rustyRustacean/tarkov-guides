@@ -1,6 +1,8 @@
 import { LiveblocksError } from "@liveblocks/node";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { mergeRoomMetadata } from "@/test/liveblocks-metadata";
+
 import { getLiveblocksServerClient } from "../../../maps-session/lib/liveblocks-server";
 
 import { POST } from "./route";
@@ -45,10 +47,9 @@ function mockLiveblocks(initial: Record<string, string | string[]> | "missing") 
       }
       return { id: `preset:${ID}`, metadata: { ...metadata } };
     }),
-    updateRoom: vi.fn((_id: string, update: { metadata: Record<string, string | string[]> }) => {
-      Object.assign(metadata, update.metadata);
-      return Promise.resolve();
-    }),
+    updateRoom: vi.fn((_id: string, update: { metadata: Record<string, string | string[]> }) =>
+      mergeRoomMetadata(metadata, update.metadata),
+    ),
   };
   vi.mocked(getLiveblocksServerClient).mockReturnValue(mock as never);
   return { mock, metadata };

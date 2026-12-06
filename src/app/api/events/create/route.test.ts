@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { defaultSettings, emptyEventDocument } from "@/features/events/lib/defaults";
 import { isEditKey, isEventCode } from "@/features/events/lib/event-code";
+import { mergeRoomMetadata } from "@/test/liveblocks-metadata";
 
 import { hashSecretKey } from "../../lib/secrets";
 import { getLiveblocksServerClient } from "../../maps-session/lib/liveblocks-server";
@@ -30,7 +31,9 @@ function makeRequest(
 function mockLiveblocks() {
   const root = { set: vi.fn() };
   const mock = {
-    createRoom: vi.fn().mockResolvedValue(undefined),
+    createRoom: vi.fn((_id: string, options: { metadata: Record<string, string> }) =>
+      mergeRoomMetadata({}, options.metadata),
+    ),
     deleteRoom: vi.fn().mockResolvedValue(undefined),
     mutateStorage: vi.fn((_id: string, callback: (ctx: { root: typeof root }) => void) => {
       callback({ root });

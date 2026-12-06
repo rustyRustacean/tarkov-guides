@@ -1,6 +1,8 @@
 import { LiveblocksError } from "@liveblocks/node";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { mergeRoomMetadata } from "@/test/liveblocks-metadata";
+
 import { getLiveblocksServerClient } from "../../maps-session/lib/liveblocks-server";
 
 import { POST } from "./route";
@@ -66,7 +68,9 @@ function mockLiveblocks(stored: RoomData | "missing" = room("hidden")) {
       await Promise.resolve();
       if (stored !== "missing") yield stored;
     }),
-    updateRoom: vi.fn().mockResolvedValue(undefined),
+    updateRoom: vi.fn((_id: string, update: { metadata: Record<string, string | null> }) =>
+      mergeRoomMetadata({}, update.metadata),
+    ),
     deleteRoom: vi.fn().mockResolvedValue(undefined),
   };
   vi.mocked(getLiveblocksServerClient).mockReturnValue(mock as never);

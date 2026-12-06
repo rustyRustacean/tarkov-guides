@@ -1,6 +1,8 @@
 import { LiveblocksError } from "@liveblocks/node";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { mergeRoomMetadata } from "@/test/liveblocks-metadata";
+
 import { hashSecretKey } from "../../../lib/secrets";
 import { getLiveblocksServerClient } from "../../../maps-session/lib/liveblocks-server";
 
@@ -74,13 +76,10 @@ function mockLiveblocks(
       if (!rooms[id]) throw await notFound();
       return { version: 1, preset: PRESET };
     }),
-    updateRoom: vi.fn(async (id: string, update: { metadata: Metadata }) => {
-      // Liveblocks refuses metadata keys that aren't identifiers ("adopted:x" is refused).
-      if (Object.keys(update.metadata).some((key) => !/^[A-Za-z_][A-Za-z0-9_]*$/.test(key))) {
-        throw await LiveblocksError.from(new Response("Must be valid identifier", { status: 422 }));
-      }
-      Object.assign(rooms[id] ?? {}, update.metadata);
-    }),
+    // Applies Liveblocks' metadata rules ("adopted:x" is refused as a key).
+    updateRoom: vi.fn((id: string, update: { metadata: Metadata }) =>
+      mergeRoomMetadata(rooms[id] ?? {}, update.metadata),
+    ),
   };
   vi.mocked(getLiveblocksServerClient).mockReturnValue(mock as never);
   return { mock, rooms };
@@ -155,11 +154,21 @@ describe("POST /api/events/[code]/adopt-preset", () => {
     expect(mock.getRoom).not.toHaveBeenCalled();
   });
 
-  it("still adopts, without counting, once the event's metadata is full of flags", async () => {
-    const flags = Object.fromEntries(
-      Array.from({ length: 40 }, (_, i) => [`adopted_${String(i).padStart(10, "k")}`, "x"]),
+  function adoptionFlags(count: number): Metadata {
+    return Object.fromEntries(
+      Array.from({ length: count }, (_, i) => [`adopted_${String(i).padStart(10, "k")}`, "x"]),
     );
-    const { rooms } = mockLiveblocks({ eventExtra: flags });
+  }
+
+  it("still fits Liveblocks' 50 metadata keys with the last flag it writes", async () => {
+    const { rooms } = mockLiveblocks({ eventExtra: adoptionFlags(39) });
+    const response = await POST(adopt(), ctx());
+    expect(await response.json()).toMatchObject({ counted: true });
+    expect(rooms[`events:${CODE}`]).toHaveProperty(`adopted_${PRESET_ID}`);
+  });
+
+  it("still adopts, without counting, once the event's metadata is full of flags", async () => {
+    const { rooms } = mockLiveblocks({ eventExtra: adoptionFlags(40) });
     const response = await POST(adopt(), ctx());
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ counted: false });
