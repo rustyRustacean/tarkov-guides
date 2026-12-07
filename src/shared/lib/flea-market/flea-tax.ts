@@ -50,10 +50,10 @@ export function fleaFeeDiscount({
  * before discounts existed. Pass {@link fleaFeeDiscount}'s result to apply
  * a player's own discount; it comes off the whole fee before rounding.
  *
- * @param basePrice - The item's base price (tarkov.dev's `basePrice` field).
- * @param listPrice - The price it's being listed at on the flea market.
- * @param count - Stack quantity. Defaults to 1; values below 1 are floored to 1.
- * @param discount - Share of the fee taken off, clamped to 0..1. Defaults to 0.
+ * @param basePrice The item's base price (tarkov.dev's `basePrice` field).
+ * @param listPrice The price it's being listed at on the flea market.
+ * @param count Stack quantity. Defaults to 1; values below 1 are floored to 1.
+ * @param discount Share of the fee taken off, clamped to 0..1. Defaults to 0.
  * @returns The tax in roubles, rounded to the nearest whole rouble. `0` if
  *   either price is zero/falsy.
  */
@@ -94,10 +94,10 @@ export function calculateFleaTax(
  * computed as negative and clamped to 0). This port applies the same
  * `Math.max(1, ...)` floor in both places.
  *
- * @param basePrice - The item's base price.
- * @param listPrice - The price it's being listed at on the flea market.
- * @param count - Stack quantity. Defaults to 1; values below 1 are floored to 1.
- * @param discount - Passed to {@link calculateFleaTax}. Defaults to 0.
+ * @param basePrice The item's base price.
+ * @param listPrice The price it's being listed at on the flea market.
+ * @param count Stack quantity. Defaults to 1; values below 1 are floored to 1.
+ * @param discount Passed to {@link calculateFleaTax}. Defaults to 0.
  * @returns The net roubles received, never negative.
  */
 export function calculateFleaNet(

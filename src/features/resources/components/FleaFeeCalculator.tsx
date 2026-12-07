@@ -3,15 +3,27 @@
 import { Search, X } from "lucide-react";
 import { useId, useState } from "react";
 
+import { useActiveProgress } from "@/features/progress-tracker/hooks/use-active-progress";
 import { useProgressTrackerStore } from "@/features/progress-tracker/store";
-import { PROFILE_MODE_LABELS } from "@/features/progress-tracker/types";
+import {
+  hideoutBuiltKey,
+  PROFILE_MODE_LABELS,
+  profileModeKey,
+} from "@/features/progress-tracker/types";
+import { fleaFeeDiscount, HIDEOUT_MANAGEMENT_MAX_LEVEL } from "@/shared/lib/flea-market/flea-tax";
 import { formatRoubles } from "@/shared/lib/format-roubles";
 import { useTarkovGameData } from "@/shared/lib/tarkov-api/use-tarkov-game-data";
 import { Button } from "@/shared/ui/button/Button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/ui/card/Card";
+import { Checkbox } from "@/shared/ui/checkbox/Checkbox";
 import { ItemIcon } from "@/shared/ui/item-icon/ItemIcon";
 import { QuantityStepper } from "@/shared/ui/quantity-stepper/QuantityStepper";
+import { TransitionLink } from "@/shared/ui/transition-link/TransitionLink";
 
+import {
+  saveHideoutManagementLevel,
+  useHideoutManagementLevel,
+} from "../lib/flea-discount-storage";
 import { fleaPriceForMode, isFleaBanned, searchFeeItems, summarizeFleaSale } from "../lib/flea-fee";
 
 import type { NormalizedItem } from "@/shared/lib/tarkov-api/types";
@@ -21,6 +33,20 @@ const INPUT_CLASS =
 
 /** The largest stack the quantity control accepts. Generous on purpose: ammo sells in the hundreds. */
 const MAX_QUANTITY = 9999;
+
+/** The one hideout level with a flea fee bonus, as the Progress Tracker's Hideout tab records it. */
+const INTEL_CENTER_3_KEY = hideoutBuiltKey("intelligence-center", 3);
+
+/** The biggest discount there is: Intelligence Center level 3 with Hideout Management maxed. */
+const MAX_DISCOUNT = fleaFeeDiscount({
+  intelCenter3: true,
+  hideoutManagementLevel: HIDEOUT_MANAGEMENT_MAX_LEVEL,
+});
+
+/** A fee discount share as a percentage, e.g. `0.453` reads "45.3%" and `0.3` reads "30%". */
+function formatDiscount(share: number): string {
+  return `${String(Math.round(share * 1000) / 10)}%`;
+}
 
 /** A whole, positive rouble amount from the price field, or `null` while it's blank or invalid. */
 function parseListPrice(value: string): number | null {
@@ -36,20 +62,41 @@ function parseListPrice(value: string): number | null {
  * game mode, since each mode runs its own flea market. The suggested price
  * is filled in when an item is picked, not kept in sync afterwards, so a
  * mode switch never overwrites a price someone typed.
+ *
+ * The fee can take the player's own discount. "Intelligence Center level 3
+ * built" follows the active profile's Hideout tab for the header's mode
+ * until the reader ticks or unticks it here (an override for that profile
+ * and mode, this visit only). It's worked out on every render rather than copied
+ * into state once, so the progress store hydrating after the first render
+ * still updates it. The Hideout Management level is saved in this browser
+ * per mode, since the site tracks skills nowhere else.
  */
 export function FleaFeeCalculator() {
   const { data, isPending } = useTarkovGameData();
   const mode = useProgressTrackerStore((state) => state.activeMode);
+  const activeProfileId = useProgressTrackerStore((state) => state.activeProfileId);
   const modeLabel = PROFILE_MODE_LABELS[mode];
+  const progress = useActiveProgress();
 
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [priceInput, setPriceInput] = useState("");
   const [quantity, setQuantity] = useState(1);
+  const [intelOverride, setIntelOverride] = useState<Readonly<Record<string, boolean>>>({});
 
   const searchId = useId();
   const resultsId = useId();
   const priceId = useId();
+  const discountsId = useId();
+  const intelHintId = useId();
+
+  const profileHasIntel3 = progress?.hideoutBuilt[INTEL_CENTER_3_KEY] === true;
+  // One override per character (profile and mode), so ticking the box for
+  // one profile never carries over to another profile's fee.
+  const overrideKey = profileModeKey(activeProfileId ?? "", mode);
+  const intelCenter3 = intelOverride[overrideKey] ?? profileHasIntel3;
+  const hideoutManagementLevel = useHideoutManagementLevel(mode);
+  const discount = fleaFeeDiscount({ intelCenter3, hideoutManagementLevel });
 
   const items = data?.items;
   const results = items ? searchFeeItems(items, query) : [];
@@ -58,7 +105,7 @@ export function FleaFeeCalculator() {
   const listPrice = parseListPrice(priceInput);
   const summary =
     selected && listPrice !== null
-      ? summarizeFleaSale(selected.basePrice, listPrice, quantity)
+      ? summarizeFleaSale(selected.basePrice, listPrice, quantity, discount)
       : null;
   const traderTotal = selected && selected.traderSell > 0 ? selected.traderSell * quantity : null;
 
@@ -198,6 +245,69 @@ export function FleaFeeCalculator() {
               Use the {modeLabel} 24h average ({formatRoubles(marketPrice)})
             </Button>
           )}
+
+          <div
+            role="group"
+            aria-labelledby={discountsId}
+            className="border-border flex flex-col gap-4 border-t pt-5"
+          >
+            <span id={discountsId} className="text-sm font-medium">
+              Fee discounts
+            </span>
+            <div className="flex flex-col gap-1">
+              <label className="flex items-center gap-2 text-sm">
+                <Checkbox
+                  checked={intelCenter3}
+                  onChange={(event) => {
+                    const checked = event.target.checked;
+                    setIntelOverride((current) => ({ ...current, [overrideKey]: checked }));
+                  }}
+                  aria-describedby={intelHintId}
+                />
+                Intelligence Center level 3 built
+              </label>
+              <p id={intelHintId} className="text-muted-foreground pl-6 text-xs">
+                {progress ? (
+                  profileHasIntel3 ? (
+                    `Built in your ${modeLabel} profile's hideout.`
+                  ) : (
+                    `Not built in your ${modeLabel} profile's hideout yet.`
+                  )
+                ) : (
+                  <>
+                    Track your hideout in the{" "}
+                    <TransitionLink
+                      href="/progress-tracker"
+                      className="hover:text-foreground underline underline-offset-2"
+                    >
+                      Progress Tracker
+                    </TransitionLink>{" "}
+                    to fill this in for you.
+                  </>
+                )}
+              </p>
+            </div>
+            <fieldset disabled={!intelCenter3} className="flex flex-col gap-2">
+              <span className="text-sm font-medium" aria-hidden="true">
+                Hideout Management level
+              </span>
+              <QuantityStepper
+                value={hideoutManagementLevel}
+                onChange={(level) => {
+                  saveHideoutManagementLevel(mode, level);
+                }}
+                min={0}
+                max={HIDEOUT_MANAGEMENT_MAX_LEVEL}
+                label="Hideout Management level"
+                className="h-9 self-start"
+              />
+              <p className="text-muted-foreground text-xs">
+                {intelCenter3
+                  ? `Each level raises the Intelligence Center discount, up to ${formatDiscount(MAX_DISCOUNT)} at level ${String(HIDEOUT_MANAGEMENT_MAX_LEVEL)}.`
+                  : "Only counts with Intelligence Center level 3."}
+              </p>
+            </fieldset>
+          </div>
         </CardContent>
       </Card>
 
@@ -218,6 +328,19 @@ export function FleaFeeCalculator() {
                     ({(summary.feeShare * 100).toFixed(1)}%)
                   </span>
                 </dd>
+                {discount > 0 && (
+                  <>
+                    <dt className="text-muted-foreground">Discount</dt>
+                    <dd className="text-right">
+                      {formatDiscount(discount)} off
+                      {summary.feeSaved > 0 && (
+                        <span className="text-muted-foreground ml-1 text-xs">
+                          (saves {formatRoubles(summary.feeSaved)})
+                        </span>
+                      )}
+                    </dd>
+                  </>
+                )}
                 <dt className="font-medium">You keep</dt>
                 <dd className="text-status-green text-right text-lg font-semibold">
                   {formatRoubles(summary.net)}
@@ -239,7 +362,13 @@ export function FleaFeeCalculator() {
             </p>
           )}
           <p className="text-muted-foreground text-xs">
-            The fee assumes no Intel Center or Hideout Management discount, so yours may be lower.
+            {discount > 0
+              ? `Includes your ${formatDiscount(discount)} discount (Intelligence Center level 3${
+                  hideoutManagementLevel > 0
+                    ? `, Hideout Management level ${String(hideoutManagementLevel)}`
+                    : ""
+                }).`
+              : "No discount applied. Built Intelligence Center level 3? Tick it under Fee discounts to see your lower fee."}
           </p>
         </CardContent>
       </Card>
