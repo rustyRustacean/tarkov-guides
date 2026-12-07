@@ -20,8 +20,12 @@ import { isManageKey, isPublicPresetId } from "./public-presets";
 
 const STORAGE_KEY = "tarkovguides.events.published.v1";
 
-/** The most entries remembered; the oldest drop off first. */
-const MAX_REMEMBERED = 50;
+/**
+ * The most entries remembered; the oldest drop off first. A dropped entry
+ * takes its manage key with it, so this is far past normal use (publishing
+ * is limited to 5 an hour), and 200 entries are still only about 30 KB.
+ */
+const MAX_REMEMBERED = 200;
 
 /** A My presets id, or an {@link eventPresetSourceId}. Room for a 10-character code and a 40-character id. */
 const SOURCE_ID_PATTERN = /^[A-Za-z0-9_:-]{1,64}$/;

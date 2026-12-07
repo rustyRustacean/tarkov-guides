@@ -134,6 +134,20 @@ describe("PublicPresetPage", () => {
     expect(bodyOf(ownerCall?.[1])).toEqual({ manageKey: MANAGE_KEY });
   });
 
+  it("checks a manage link opened in a tab already on the preset's page", async () => {
+    serve({});
+    renderWithQueryClient(<PublicPresetPage id={ID} />);
+    expect(await screen.findByRole("button", { name: "Report" })).toBeInTheDocument();
+    // Pasting the manage link into this tab's address bar changes only the fragment.
+    window.history.replaceState(null, "", `/resources/events/presets/${ID}#manage=${MANAGE_KEY}`);
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+    expect(await screen.findByRole("button", { name: "Unpublish" })).toBeInTheDocument();
+    await vi.waitFor(() => {
+      expect(window.location.hash).toBe("");
+    });
+    expect(storedKeys()).toMatchObject([{ id: ID, manageKey: MANAGE_KEY }]);
+  });
+
   it("keeps a working stored key when a manage link carries a different one that fails", async () => {
     const otherKey = "Z".repeat(43);
     rememberPublishedPreset({ id: ID, manageKey: MANAGE_KEY, name: PRESET.name });
@@ -228,8 +242,24 @@ describe("PublicPresetPage", () => {
       owner: [200, { preset: PRESET, summary: SUMMARY, status: "hidden" }],
     });
     renderWithQueryClient(<PublicPresetPage id={ID} />);
-    expect(await screen.findByText(/hidden from the library/i)).toBeInTheDocument();
+    const notice = await screen.findByText(/hidden from the library/i);
+    // A moderator can hide a preset nobody reported, so the notice doesn't claim reports.
+    expect(notice).not.toHaveTextContent(/reported/i);
     expect(screen.getByRole("heading", { name: PRESET.name })).toBeInTheDocument();
+  });
+
+  it("drops the owner's copy once the key is forgotten, even from another tab", async () => {
+    rememberPublishedPreset({ id: ID, manageKey: MANAGE_KEY, name: PRESET.name });
+    serve({
+      get: [404, { error: "not-found", reason: "This preset isn't in the library." }],
+      owner: [200, { preset: PRESET, summary: SUMMARY, status: "hidden" }],
+    });
+    renderWithQueryClient(<PublicPresetPage id={ID} />);
+    expect(await screen.findByRole("button", { name: "Unpublish" })).toBeInTheDocument();
+    forgetPublishedPreset(ID);
+    // The public read now decides: this preset isn't listed.
+    expect(await screen.findByRole("heading", { name: "Preset not found" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: PRESET.name })).not.toBeInTheDocument();
   });
 
   it("unpublishes after confirming, forgets the key and goes back to the library", async () => {

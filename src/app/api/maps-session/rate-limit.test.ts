@@ -39,6 +39,22 @@ describe("knownClientIp", () => {
     expect(knownClientIp(withHeader(" , 5.6.7.8"))).toBeNull();
     expect(knownClientIp(new Request("https://example.com"))).toBeNull();
   });
+
+  it("reduces an IPv6 address to its /64, since one subscriber holds the whole block", () => {
+    const from = (value: string) =>
+      knownClientIp(new Request("https://example.com", { headers: { "x-forwarded-for": value } }));
+    const network = "2001:db8:85a3:1::/64";
+    expect(from("2001:db8:85a3:1:aaaa:bbbb:cccc:1")).toBe(network);
+    expect(from("2001:DB8:85A3:0001:ffff::2")).toBe(network);
+    expect(from("2001:db8:85a3:1::3, 10.0.0.1")).toBe(network);
+    expect(from("2001:db8:85a3:2::1")).toBe("2001:db8:85a3:2::/64");
+    // Compressed zeros, a zone id, and an IPv4 address written as IPv6.
+    expect(from("2001:db8::1")).toBe("2001:db8:0:0::/64");
+    expect(from("fe80::1%eth0")).toBe("fe80:0:0:0::/64");
+    expect(from("::ffff:198.51.100.7")).toBe("198.51.100.7");
+    // Anything that doesn't parse is kept as sent.
+    expect(from("not:an:ip::address:at:all:x")).toBe("not:an:ip::address:at:all:x");
+  });
 });
 
 describe("clientIpFrom", () => {

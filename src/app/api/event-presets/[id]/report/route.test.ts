@@ -76,6 +76,15 @@ describe("POST /api/event-presets/[id]/report", () => {
     expect(metadata.reporters).toHaveLength(3);
   });
 
+  it("counts every address in one IPv6 /64 as one reporter", async () => {
+    const { metadata } = mockLiveblocks({});
+    for (const suffix of ["1", "2", "3"]) {
+      await POST(report(`2001:db8:5:6::${suffix}`), ctx());
+    }
+    expect(metadata.reporters).toHaveLength(1);
+    expect(metadata.status).toBe("listed");
+  });
+
   it("counts one IP once, however many times it reports", async () => {
     const { metadata } = mockLiveblocks({});
     for (let i = 0; i < 3; i++) await POST(report("198.51.100.9"), ctx());

@@ -19,6 +19,7 @@ import {
   readPresetBody,
   readPublishedPreset,
   readSummary,
+  refuseQueryString,
   rejectionResponse,
   verifyManageKey,
 } from "../lib/preset-rooms";
@@ -70,10 +71,13 @@ async function authorizeOwner(
  * One listed preset, for its public page. Hidden presets (reported, waiting
  * for review) are a 404 here; their owner reads them through POST with the
  * manage key. Cached at the CDN by URL alone, so this response must never
- * depend on who's asking.
+ * depend on who's asking, and a query string (which would get past that
+ * cache) is refused.
  */
 export async function GET(request: Request, ctx: Context): Promise<NextResponse> {
   const { id } = await ctx.params;
+  const refused = refuseQueryString(request);
+  if (refused) return refused;
   if (!isPublicPresetId(id)) return notFound();
   if (!checkRateLimit(`preset-read:${clientIpFrom(request)}`, 120, 60_000)) {
     return presetError(429, "rate-limited", "Refreshing too often. Try again shortly.");

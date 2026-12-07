@@ -28,8 +28,8 @@ function publishRequest(
   });
 }
 
-function listRequest(): Request {
-  return new Request("https://example.com/api/event-presets", {
+function listRequest(query = ""): Request {
+  return new Request(`https://example.com/api/event-presets${query}`, {
     headers: { "x-forwarded-for": `10.3.0.${String(++ipCounter)}` },
   });
 }
@@ -67,6 +67,9 @@ function mockLiveblocks(rooms: RoomData[] = []) {
     createRoom: vi.fn((_id: string, options: { metadata: Record<string, string> }) =>
       mergeRoomMetadata({}, options.metadata),
     ),
+    updateRoom: vi.fn((_id: string, update: { metadata: Record<string, string> }) =>
+      mergeRoomMetadata({}, update.metadata),
+    ),
     deleteRoom: vi.fn().mockResolvedValue(undefined),
     initializeStorageDocument: vi.fn().mockResolvedValue(undefined),
     iterRooms: vi.fn(async function* () {
@@ -100,7 +103,8 @@ describe("POST /api/event-presets (publish)", () => {
     expect(options.defaultAccesses).toEqual([]);
     expect(options.metadata).toMatchObject({
       kind: "preset",
-      status: "listed",
+      // Not listed until its storage is written, so a publish cut short never lists an empty room.
+      status: "pending",
       name: "Bolt-action specialist",
       rules: "1",
       uses: "0",
@@ -111,6 +115,19 @@ describe("POST /api/event-presets (publish)", () => {
       liveblocksType: "LiveObject",
       data: { version: 1, preset: { ...PRESET, id } },
     });
+    expect(mock.updateRoom).toHaveBeenCalledWith(`preset:${id}`, {
+      metadata: { status: "listed" },
+    });
+    const [storageOrder] = mock.initializeStorageDocument.mock.invocationCallOrder;
+    const [listOrder] = mock.updateRoom.mock.invocationCallOrder;
+    expect(storageOrder).toBeLessThan(listOrder ?? 0);
+  });
+
+  it("deletes the room when listing it fails", async () => {
+    const { mock } = mockLiveblocks();
+    mock.updateRoom.mockRejectedValueOnce(new Error("boom"));
+    expect((await POST(publishRequest({ preset: PRESET }))).status).toBe(500);
+    expect(mock.deleteRoom).toHaveBeenCalledTimes(1);
   });
 
   it("stores only the key's hash", async () => {
@@ -211,6 +228,14 @@ describe("GET /api/event-presets (list)", () => {
       { query: { metadata: { kind: "preset", status: "listed" } } },
       { pageSize: 100 },
     );
+  });
+
+  it("refuses a query string without calling Liveblocks, so it can't skip the CDN cache", async () => {
+    const { mock } = mockLiveblocks([presetRoom("aaaaaaaaab", "Zulu", 1)]);
+    const response = await GET(listRequest("?n=1"));
+    expect(response.status).toBe(400);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(mock.iterRooms).not.toHaveBeenCalled();
   });
 
   it("never sends the manage key's hash", async () => {

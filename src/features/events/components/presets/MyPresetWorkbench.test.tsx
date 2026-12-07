@@ -1,5 +1,7 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { renderWithQueryClient } from "@/test/render-with-providers";
 
 import { buildCatalogIndex } from "../../catalog/catalog-index";
 import { deleteMyPreset, saveMyPreset } from "../../lib/my-presets-storage";
@@ -51,7 +53,7 @@ describe("MyPresetWorkbench publishing", () => {
 
   it("saves a new preset and opens the publish dialog without remounting", async () => {
     window.history.replaceState(null, "", "/resources/events/my-presets/edit");
-    render(<MyPresetWorkbench id={null} />);
+    renderWithQueryClient(<MyPresetWorkbench id={null} />);
     fireEvent.click(screen.getByRole("button", { name: "Publish" }));
     expect(await screen.findByRole("dialog")).toHaveTextContent("Publish to the public library?");
     expect(window.location.search).toMatch(/^\?id=[\w-]+$/);
@@ -65,13 +67,13 @@ describe("MyPresetWorkbench publishing", () => {
   // for the id-less address, so the id only comes from the address bar.
   it("opens the saved preset when the address has its id but the page passed none", () => {
     window.history.replaceState(null, "", `/resources/events/my-presets/edit?id=${SAVED.id}`);
-    render(<MyPresetWorkbench id={null} />);
+    renderWithQueryClient(<MyPresetWorkbench id={null} />);
     expect(screen.getByRole("heading", { name: "Edit preset" })).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue(SAVED.name);
   });
 
   it("opens the publish dialog straight away for a saved preset", async () => {
-    render(<MyPresetWorkbench id={SAVED.id} />);
+    renderWithQueryClient(<MyPresetWorkbench id={SAVED.id} />);
     fireEvent.click(screen.getByRole("button", { name: "Publish" }));
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
     expect(replace).not.toHaveBeenCalled();

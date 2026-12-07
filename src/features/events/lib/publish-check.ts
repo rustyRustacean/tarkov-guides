@@ -61,7 +61,8 @@ export function preparePresetForPublishing(raw: unknown, id: string): PreparedPr
         status: 422,
         error: "blocked-text",
         reason: blockedFieldMessage(blocked, preset),
-        ...blocked,
+        field: blocked.field,
+        ...(blocked.field === "note" ? { ruleId: blocked.ruleId } : {}),
       },
     };
   }

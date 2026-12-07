@@ -1,5 +1,8 @@
+import { QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { createTestQueryClient } from "@/test/render-with-providers";
 
 import { buildCatalogIndex } from "../../catalog/catalog-index";
 import {
@@ -53,17 +56,20 @@ function renderDialog(
   extra: Partial<Parameters<typeof PublishPresetDialog>[0]> = {},
 ) {
   const onClose = vi.fn();
+  const queryClient = createTestQueryClient();
   render(
-    <PublishPresetDialog
-      preset={preset}
-      sourceId={preset.id}
-      index={index}
-      names={NAMES}
-      onClose={onClose}
-      {...extra}
-    />,
+    <QueryClientProvider client={queryClient}>
+      <PublishPresetDialog
+        preset={preset}
+        sourceId={preset.id}
+        index={index}
+        names={NAMES}
+        onClose={onClose}
+        {...extra}
+      />
+    </QueryClientProvider>,
   );
-  return { onClose };
+  return { onClose, queryClient };
 }
 
 /** The send button, once the dialog's check has loaded and passed. */
@@ -157,6 +163,38 @@ describe("PublishPresetDialog", () => {
     const [url, init] = fetchMock.mock.calls[0] ?? [];
     expect(url).toBe(`/api/event-presets/${ID}`);
     expect(init?.method).toBe("PUT");
+  });
+
+  it("updates the preset page's cached copies when updating from outside that page", async () => {
+    rememberPublishedPreset({
+      id: ID,
+      manageKey: MANAGE_KEY,
+      name: "Bolt only",
+      sourceId: "local-1",
+    });
+    const renamed = { ...PRESET, id: ID, name: "Bolt rifles, renamed" };
+    reply(200, { preset: renamed });
+    const { onClose, queryClient } = renderDialog({ ...PRESET, name: renamed.name });
+    // What the preset's page cached when the owner looked at it earlier.
+    const summary = { id: ID, name: "Bolt only", uses: 2, rules: 1, publishedAt: 1 };
+    queryClient.setQueryData(["public-preset-owner", ID], {
+      preset: { ...PRESET, id: ID, name: "Bolt only" },
+      summary,
+      status: "listed",
+    });
+    queryClient.setQueryData(["public-preset", ID], {
+      preset: { ...PRESET, id: ID, name: "Bolt only" },
+      summary,
+    });
+    fireEvent.click(await readyButton("Update published copy"));
+    await vi.waitFor(() => {
+      expect(onClose).toHaveBeenCalled();
+    });
+    expect(queryClient.getQueryData(["public-preset-owner", ID])).toMatchObject({
+      preset: { name: renamed.name },
+      summary: { name: renamed.name, uses: 2 },
+    });
+    expect(queryClient.getQueryData(["public-preset", ID])).toBeUndefined();
   });
 
   it("forgets a published copy that's gone, and offers to publish it again", async () => {

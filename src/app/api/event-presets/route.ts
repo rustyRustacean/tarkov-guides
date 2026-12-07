@@ -14,9 +14,11 @@ import {
   contentMetadata,
   failureResponse,
   listPublicPresets,
+  PENDING_STATUS,
   presetError,
   presetRoomId,
   readPresetBody,
+  refuseQueryString,
   rejectionResponse,
 } from "./lib/preset-rooms";
 
@@ -31,9 +33,12 @@ const LIST_CACHE_HEADERS = cdnCacheHeaders(30, 30);
  * The public library: every listed preset, most used first, then by name.
  * Built from room metadata alone (one paged query, no storage reads) and
  * cached at the CDN like the scoreboard snapshot, so the library's traffic
- * barely reaches Liveblocks.
+ * barely reaches Liveblocks. A query string would get past that cache, so
+ * it's refused (`refuseQueryString`).
  */
 export async function GET(request: Request): Promise<NextResponse> {
+  const refused = refuseQueryString(request);
+  if (refused) return refused;
   if (!checkRateLimit(`preset-list:${clientIpFrom(request)}`, 60, 60_000)) {
     return presetError(429, "rate-limited", "Refreshing too often. Try again shortly.");
   }
@@ -83,9 +88,12 @@ export async function POST(request: Request): Promise<NextResponse> {
     const liveblocks = getLiveblocksServerClient();
     const manageKey = generateSecretKey();
     const now = new Date();
+    // Pending until its storage holds the preset, then listed: a publish cut
+    // short in between (a timeout skips the cleanup below) leaves a room no
+    // route shows, never a listed entry whose page 404s.
     const id = await createLockedRoom(liveblocks, presetRoomId, {
       kind: "preset",
-      status: "listed",
+      status: PENDING_STATUS,
       manageKeyHash: hashSecretKey(manageKey),
       uses: "0",
       publishedAt: now.toISOString(),
@@ -98,8 +106,9 @@ export async function POST(request: Request): Promise<NextResponse> {
         liveblocksType: "LiveObject",
         data: { version: 1, preset: asJson({ ...checked.preset, id }) },
       });
+      await liveblocks.updateRoom(presetRoomId(id), { metadata: { status: "listed" } });
     } catch (error) {
-      // Don't leave a listed room behind with no preset in it.
+      // The publisher never gets this room's manage key, so nobody could manage it.
       await liveblocks.deleteRoom(presetRoomId(id)).catch(() => undefined);
       throw error;
     }

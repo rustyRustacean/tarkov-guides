@@ -21,7 +21,9 @@ import type { Preset } from "../types";
  * ordinary words next to each other are never merged into a false match.
  * Words masked with one or two asterisks ("sh*t") are checked with every
  * letter in place of each asterisk; masks of three or more are left to
- * reports. Each word is checked both as written and with asterisks wrapped
+ * reports. A masked word too long to check, or more distinct masked words
+ * than the budget allows, is refused rather than passed, with its own
+ * message. Each word is checked both as written and with asterisks wrapped
  * around it dropped ("**sh*t**" is also checked as "sh*t"). That fails
  * closed on emphasis: "*AP*" is refused, because it has the same shape as a
  * slur masked at its first and last letter. The owner is told that
@@ -56,12 +58,23 @@ const EMPHASIS =
 const LETTERS = "abcdefghijklmnopqrstuvwxyz".split("");
 const MAX_MASKS_PER_WORD = 2;
 /**
- * The most masked words unmasked per check, across every field of a preset.
- * This is the cost bound: each word is one match over up to 676 spellings
- * (about 0.7 ms). Text with more masked words than this is blocked rather
- * than passed, so decoys can't use up the budget ahead of a real slur.
+ * The most distinct masked words unmasked per check, across every field of
+ * a preset (a word repeated in many notes counts once). With
+ * {@link MAX_MASKED_WORD_LENGTH} this is the cost bound: each word is one
+ * match over up to 676 spellings of at most 26 characters each (about
+ * 0.7 ms for a short word). Text with more masked words than this is
+ * blocked rather than passed, so decoys can't use up the budget ahead of a
+ * real slur.
  */
 const MAX_MASKED_WORDS = 32;
+/**
+ * The most letters (asterisks not counted) in a masked word that's
+ * unmasked: longer than any word the filter lists. A longer one is blocked
+ * rather than checked, since 676 spellings of a 120-character word would
+ * cost about 20 times as much, and passing it unchecked would let a slur
+ * hide inside a long word.
+ */
+const MAX_MASKED_WORD_LENGTH = 24;
 
 const dataset = englishDataset.build();
 const matcher = new RegExpMatcher({
@@ -83,9 +96,20 @@ function unmaskings(word: string): string[] {
   );
 }
 
-/** How many masked words a check may still unmask. Shared across a preset's fields. */
+/** Why masked text was blocked without being checked. */
+type UncheckedMasks = "too-many" | "too-long";
+
+/** What a check may still unmask, shared across a preset's fields. */
 interface MaskBudget {
   words: number;
+  /** Masked words already found clean, so a word repeated in many fields costs once. */
+  clean: Set<string>;
+  /** Set when the last refusal was masked text left unchecked, not a match. */
+  unchecked?: UncheckedMasks;
+}
+
+function freshBudget(): MaskBudget {
+  return { words: MAX_MASKED_WORDS, clean: new Set() };
 }
 
 /** How a check reads asterisks wrapped around a whole word. */
@@ -106,11 +130,20 @@ function hasBlockedMaskedWord(
     }),
   );
   for (const word of words) {
-    // Fail closed: past the budget, unchecked masked words count as blocked.
-    if (budget.words <= 0) return true;
+    if (budget.clean.has(word)) continue;
+    // Fail closed: a word too long to check, or one past the budget, counts as blocked.
+    if (word.replaceAll("*", "").length > MAX_MASKED_WORD_LENGTH) {
+      budget.unchecked = "too-long";
+      return true;
+    }
+    if (budget.words <= 0) {
+      budget.unchecked = "too-many";
+      return true;
+    }
     budget.words -= 1;
     // One match over every spelling, space-separated, instead of one per spelling.
     if (matcher.hasMatch(unmaskings(word).join(" "))) return true;
+    budget.clean.add(word);
   }
   return false;
 }
@@ -136,20 +169,29 @@ function isBlocked(
  * the filter misses.
  */
 export function containsBlockedText(text: string): boolean {
-  return isBlocked(text, { words: MAX_MASKED_WORDS });
+  return isBlocked(text, freshBudget());
 }
 
 /** Where a preset's blocked text is. */
 export type BlockedPresetField =
   { field: "name" } | { field: "description" } | { field: "note"; ruleId: string };
 
+/** A preset's blocked field, and whether it was refused for masked text the filter couldn't check. */
+export type BlockedPresetText = BlockedPresetField & { unchecked?: UncheckedMasks };
+
+function blockedAt(where: BlockedPresetField, budget: MaskBudget): BlockedPresetText {
+  return budget.unchecked ? { ...where, unchecked: budget.unchecked } : where;
+}
+
 /** The first field of `preset` that fails the filter, or `null` when it's all clean. */
-export function findBlockedPresetText(preset: Preset): BlockedPresetField | null {
-  const budget: MaskBudget = { words: MAX_MASKED_WORDS };
-  if (isBlocked(preset.name, budget)) return { field: "name" };
-  if (isBlocked(preset.description, budget)) return { field: "description" };
+export function findBlockedPresetText(preset: Preset): BlockedPresetText | null {
+  const budget = freshBudget();
+  if (isBlocked(preset.name, budget)) return blockedAt({ field: "name" }, budget);
+  if (isBlocked(preset.description, budget)) return blockedAt({ field: "description" }, budget);
   for (const rule of preset.rules) {
-    if (rule.note && isBlocked(rule.note, budget)) return { field: "note", ruleId: rule.id };
+    if (rule.note && isBlocked(rule.note, budget)) {
+      return blockedAt({ field: "note", ruleId: rule.id }, budget);
+    }
   }
   return null;
 }
@@ -168,19 +210,21 @@ function fieldText(preset: Preset, issue: BlockedPresetField): string {
 /** True when asterisk-wrapped words are the whole reason `text` is refused. */
 function refusedOnlyForEmphasis(text: string): boolean {
   if (fold(text).search(EMPHASIS) === -1) return false;
-  // Fresh budgets: a field can be refused only because earlier fields spent the shared one.
-  return (
-    isBlocked(text, { words: MAX_MASKED_WORDS }) &&
-    !isBlocked(text, { words: MAX_MASKED_WORDS }, "emphasis-only")
-  );
+  return isBlocked(text, freshBudget()) && !isBlocked(text, freshBudget(), "emphasis-only");
 }
 
 /**
- * A sentence telling the owner what to change. When asterisk-wrapped words
- * are the whole reason, it says so, since nothing else would tell them why
- * "*AP*" was refused.
+ * A sentence telling the owner what to change. When masked text the filter
+ * couldn't check, or asterisk-wrapped words, are the whole reason, it says
+ * so, since nothing else would tell them why "*AP*" was refused.
  */
-export function blockedFieldMessage(issue: BlockedPresetField, preset: Preset): string {
+export function blockedFieldMessage(issue: BlockedPresetText, preset: Preset): string {
+  if (issue.unchecked === "too-many") {
+    return "The preset has more words with asterisks than the library can check. Remove some asterisks and try again.";
+  }
+  if (issue.unchecked === "too-long") {
+    return `${FIELD_LABELS[issue.field]} has a word with asterisks too long to check. Remove the asterisks and try again.`;
+  }
   const message = `${FIELD_LABELS[issue.field]} has language the public library doesn't allow.`;
   if (refusedOnlyForEmphasis(fieldText(preset, issue))) {
     return `${message} Asterisks around a word are read as hidden letters: remove them and try again.`;

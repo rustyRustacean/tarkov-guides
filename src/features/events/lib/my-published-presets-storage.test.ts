@@ -69,6 +69,23 @@ describe("my-published-presets-storage", () => {
     expect(window.localStorage.getItem(STORAGE_KEY)).not.toContain(KEY_A);
   });
 
+  it("keeps up to 200 manage keys, so a busy organizer doesn't lose one at 51", () => {
+    // Ten-character ids from the public alphabet: "ab" plus a padded base-8 counter written in a..h.
+    const idFor = (i: number) => {
+      const digits = i.toString(8).padStart(8, "0");
+      return `ab${digits.replace(/[0-7]/g, (digit) => "abcdefgh".charAt(Number(digit)))}`;
+    };
+    const ids = Array.from({ length: 201 }, (_, i) => idFor(i));
+    ids.forEach((id, i) => {
+      rememberPublishedPreset({ id, manageKey: KEY_A, name: `Preset ${String(i)}` }, i + 1);
+    });
+    const all = stored();
+    expect(all).toHaveLength(200);
+    // Only the oldest one is gone.
+    expect(all.some((entry) => entry.id === ids[0])).toBe(false);
+    expect(all.some((entry) => entry.id === ids[1])).toBe(true);
+  });
+
   it("drops malformed entries and duplicate ids", () => {
     expect(
       parsePublishedPresets(

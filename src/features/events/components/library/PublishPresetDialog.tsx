@@ -1,5 +1,6 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { Globe } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -15,6 +16,7 @@ import {
 import { toast } from "@/shared/ui/toast/toast-store";
 import { TransitionLink } from "@/shared/ui/transition-link/TransitionLink";
 
+import { cachePublicPresetUpdate } from "../../hooks/use-public-presets";
 import {
   forgetPublishedPreset,
   publishedCopyOf,
@@ -50,7 +52,7 @@ interface PublishPresetDialogProps {
   onClose: () => void;
   /** Update this published preset, with no choice offered (the owner's Edit on the preset's page). */
   target?: PublishTarget;
-  /** Called after an update is saved. */
+  /** Called after an update is saved (and the preset page's cached copies are updated). */
   onUpdated?: (preset: Preset) => void;
 }
 
@@ -102,6 +104,7 @@ function PublishBody({
   onUpdated,
   onSendingChange,
 }: PublishPresetDialogProps & { preset: Preset; onSendingChange: (sending: boolean) => void }) {
+  const queryClient = useQueryClient();
   const published = usePublishedPresets();
   // With a target there's no choice to offer; otherwise, this browser's earlier copy, if any.
   const copy = target ? undefined : publishedCopyOf(published, sourceId);
@@ -143,6 +146,7 @@ function PublishBody({
     try {
       if (updating) {
         const updated = await updatePublishedPreset(existing.id, existing.manageKey, ready);
+        cachePublicPresetUpdate(queryClient, existing.id, updated);
         toast({ message: `Updated ${updated.name}. The library shows it within a minute.` });
         onUpdated?.(updated);
         onClose();

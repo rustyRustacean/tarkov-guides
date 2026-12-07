@@ -2,10 +2,15 @@ import { useSyncExternalStore } from "react";
 
 /**
  * One `localStorage` key, read through `useSyncExternalStore`: an in-memory
- * copy covers the visit when storage is blocked, and other tabs' writes
+ * copy covers the visit when storage refuses a write, and other tabs' writes
  * arrive through the `storage` event. The storage pattern behind "Your
  * events", "My presets" and "Your published presets"; callers parse and validate the raw
  * string themselves, since anything stored may have been tampered with.
+ *
+ * Reads go to storage whenever it works, never to a copy: a tab with nothing
+ * subscribed hears no `storage` events, so a copy kept after its own write
+ * would go stale, and its next read-modify-write would erase what other
+ * tabs saved (a manage key, for one).
  */
 export interface LocalStorageStore {
   /** The stored string, or "" when there's none. */
@@ -18,6 +23,7 @@ export interface LocalStorageStore {
 /** A {@link LocalStorageStore} for `key`. Create one per key, at module level. */
 export function createLocalStorageStore(key: string): LocalStorageStore {
   const listeners = new Set<() => void>();
+  // Set only while storage refuses writes; cleared by the next write that lands.
   let memory: string | null = null;
 
   const read = (): string => {
@@ -30,11 +36,12 @@ export function createLocalStorageStore(key: string): LocalStorageStore {
   };
 
   const write = (value: string): void => {
-    memory = value;
     try {
       window.localStorage.setItem(key, value);
+      memory = null;
     } catch {
-      // Storage blocked: the in-memory copy covers this visit.
+      // Storage blocked or full: the in-memory copy covers this visit.
+      memory = value;
     }
     for (const listener of listeners) listener();
   };

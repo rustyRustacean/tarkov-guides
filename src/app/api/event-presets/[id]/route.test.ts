@@ -93,6 +93,24 @@ describe("GET /api/event-presets/[id]", () => {
     expect(JSON.stringify(body)).not.toContain(hashSecretKey(KEY));
   });
 
+  it("refuses a query string without calling Liveblocks, so it can't skip the CDN cache", async () => {
+    const { mock } = mockLiveblocks();
+    const response = await GET(
+      new Request(`https://example.com/api/event-presets/${ID}?n=1`, {
+        headers: { "x-forwarded-for": `10.4.0.${String(++ipCounter)}` },
+      }),
+      ctx(),
+    );
+    expect(response.status).toBe(400);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(mock.getRoom).not.toHaveBeenCalled();
+  });
+
+  it("404s a pending preset, whose publish never finished", async () => {
+    mockLiveblocks(metadata("pending"));
+    expect((await GET(request("GET"), ctx())).status).toBe(404);
+  });
+
   it("404s a hidden preset, a missing one and a malformed id, without caching", async () => {
     mockLiveblocks(metadata("hidden"));
     const hidden = await GET(request("GET"), ctx());

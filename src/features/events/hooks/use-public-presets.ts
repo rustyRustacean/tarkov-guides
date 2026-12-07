@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 
 import {
@@ -82,42 +82,52 @@ export function useOwnedPreset(id: string, manageKey: string | null) {
   });
 }
 
+function markListStale(queryClient: QueryClient): void {
+  void queryClient.invalidateQueries({ queryKey: LIBRARY_KEY, refetchType: "none" });
+}
+
+/**
+ * The owner saved `preset` as public preset `id`: the owner view takes the
+ * saved copy, the public read is dropped and the list marked stale. Called
+ * by every update path (the preset's page, My presets, an event's Presets
+ * tab), so the preset's page never shows what came before.
+ */
+export function cachePublicPresetUpdate(queryClient: QueryClient, id: string, preset: Preset) {
+  queryClient.setQueryData<OwnedPreset>(ownedKey(id), (old) =>
+    old
+      ? {
+          ...old,
+          preset,
+          summary: { ...old.summary, name: preset.name, rules: preset.rules.length },
+        }
+      : old,
+  );
+  queryClient.removeQueries({ queryKey: presetKey(id) });
+  markListStale(queryClient);
+}
+
 /**
  * Cache updates for the owner's changes to preset `id`, from the answers
  * they already have rather than refetching: the public `GET` is CDN cached
  * anyway, so refetching it right after a change would only return the old
- * copy. The library list is marked stale for its next visit.
+ * copy. The library list is marked stale for its next visit. Updates go
+ * through {@link cachePublicPresetUpdate}, which the publish dialog calls.
  */
 export function usePublicPresetCache(id: string) {
   const queryClient = useQueryClient();
-  return useMemo(() => {
-    const listIsStale = () =>
-      queryClient.invalidateQueries({ queryKey: LIBRARY_KEY, refetchType: "none" });
-    return {
+  return useMemo(
+    () => ({
       /** The owner view, read some other way (checking a manage link). */
       seed(owned: OwnedPreset) {
         queryClient.setQueryData(ownedKey(id), owned);
-      },
-      /** The owner saved `preset`. */
-      updated(preset: Preset) {
-        queryClient.setQueryData<OwnedPreset>(ownedKey(id), (old) =>
-          old
-            ? {
-                ...old,
-                preset,
-                summary: { ...old.summary, name: preset.name, rules: preset.rules.length },
-              }
-            : old,
-        );
-        queryClient.removeQueries({ queryKey: presetKey(id) });
-        void listIsStale();
       },
       /** The owner unpublished it. */
       removed() {
         queryClient.removeQueries({ queryKey: presetKey(id) });
         queryClient.removeQueries({ queryKey: ownedKey(id) });
-        void listIsStale();
+        markListStale(queryClient);
       },
-    };
-  }, [queryClient, id]);
+    }),
+    [queryClient, id],
+  );
 }

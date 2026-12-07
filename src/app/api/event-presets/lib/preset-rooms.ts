@@ -25,7 +25,9 @@ import type { Liveblocks, RoomData } from "@liveblocks/node";
  *
  * Room metadata carries what the list needs (so listing is one metadata
  * query, no storage reads): `kind: "preset"`, `status` (`listed` or
- * `hidden`), `manageKeyHash`, `name`, `rules` (count), `uses` (count),
+ * `hidden`; `pending` while a publish is still writing the room's storage,
+ * which {@link presetStatus} treats as no preset at all), `manageKeyHash`,
+ * `name`, `rules` (count), `uses` (count),
  * `publishedAt`, `updatedAt`. Storage holds only `{ version, preset }`, so
  * a read stays the size of the preset however popular it gets.
  */
@@ -51,7 +53,14 @@ export function presetRoomId(id: string): string {
 /** Whether a published preset shows in the library. */
 export type PresetStatus = "listed" | "hidden";
 
-/** The room's status, or `null` when the metadata isn't a public preset's. */
+/**
+ * The status a publish creates its room with, until the preset is in its
+ * storage. A publish cut short (a timeout between the two calls) leaves a
+ * room nobody can see, instead of a listed entry whose page 404s.
+ */
+export const PENDING_STATUS = "pending";
+
+/** The room's status, or `null` when the metadata isn't a public preset's (or its publish never finished). */
 export function presetStatus(metadata: RoomData["metadata"]): PresetStatus | null {
   if (metadata.kind !== "preset") return null;
   return metadata.status === "listed" || metadata.status === "hidden" ? metadata.status : null;
@@ -196,6 +205,17 @@ export function presetError(
   extra: Record<string, unknown> = {},
 ): NextResponse {
   return NextResponse.json({ ...extra, error, reason }, { status, headers: NO_STORE });
+}
+
+/**
+ * The 400 for a public, CDN-cached read that carries a query string, or
+ * `null` when it has none. The CDN keys its cache on the whole URL, so
+ * `?n=1`, `?n=2` and so on would each miss and reach Liveblocks; the site
+ * never sends a query to these routes, so refusing one costs nobody.
+ */
+export function refuseQueryString(request: Request): NextResponse | null {
+  if (new URL(request.url).search === "") return null;
+  return presetError(400, "invalid-input", "This address takes no query string.");
 }
 
 /** The 404 for a preset that doesn't exist, was unpublished, or is hidden from the public. */

@@ -68,42 +68,49 @@ function manageLinkFailure(failure: unknown): string {
 }
 
 /**
- * Reads an owner's manage link once. It's checked against the owner view
- * before this browser keeps it, so a wrong or malicious link can't add a
- * broken entry or replace a key that works; the check's answer also fills
- * the owner view and the remembered name. The key (`#manage=`) is then
- * stripped from the address bar, so it isn't left on screen, in a
- * screenshot, or copied along with the page's URL. Only a definite answer
- * strips it: when the check couldn't run (offline, rate limited, a server
- * error), the link stays so a reload tries again, since it may be the only
- * copy.
+ * Reads an owner's manage link, on arrival and whenever the fragment
+ * changes (the link pasted into a tab already on this page fires only
+ * `hashchange`). It's checked against the owner view before this browser
+ * keeps it, so a wrong or malicious link can't add a broken entry or
+ * replace a key that works; the check's answer also fills the owner view
+ * and the remembered name. The key (`#manage=`) is then stripped from the
+ * address bar, so it isn't left on screen, in a screenshot, or copied along
+ * with the page's URL. Only a definite answer strips it: when the check
+ * couldn't run (offline, rate limited, a server error), the link stays so a
+ * reload tries again, since it may be the only copy.
  */
 function useManageLinkFromHash(id: string): void {
   const cache = usePublicPresetCache(id);
   useEffect(() => {
-    const key = manageKeyFromHash(window.location.hash);
-    if (!key) return;
-    if (publishedPresetKey(id) === key) {
-      clearUrlHash();
-      return;
-    }
     // Set once this page is left: the address bar then belongs to another page.
     let left = false;
-    fetchOwnedPreset(id, key).then(
-      (owned) => {
-        // A key that checks out is kept wherever the person is by now.
-        rememberPublishedPreset({ id, manageKey: key, name: owned.preset.name });
-        cache.seed(owned);
-        if (!left) clearUrlHash();
-      },
-      (failure: unknown) => {
-        if (left) return;
-        if (isKeyRefused(failure)) clearUrlHash();
-        toast({ message: manageLinkFailure(failure) });
-      },
-    );
+    const check = () => {
+      const key = manageKeyFromHash(window.location.hash);
+      if (!key) return;
+      if (publishedPresetKey(id) === key) {
+        clearUrlHash();
+        return;
+      }
+      fetchOwnedPreset(id, key).then(
+        (owned) => {
+          // A key that checks out is kept wherever the person is by now.
+          rememberPublishedPreset({ id, manageKey: key, name: owned.preset.name });
+          cache.seed(owned);
+          if (!left) clearUrlHash();
+        },
+        (failure: unknown) => {
+          if (left) return;
+          if (isKeyRefused(failure)) clearUrlHash();
+          toast({ message: manageLinkFailure(failure) });
+        },
+      );
+    };
+    check();
+    // Stripping the key uses `replaceState`, which fires no `hashchange`, so this can't loop.
+    window.addEventListener("hashchange", check);
     return () => {
       left = true;
+      window.removeEventListener("hashchange", check);
     };
   }, [id, cache]);
 }
@@ -172,7 +179,10 @@ export function PublicPresetPage({ id }: { id: string }) {
   const retryOwner = () => {
     void owner.refetch();
   };
-  const data = owner.data ?? visitor.data;
+  // A disabled query keeps its last data, so once the key is forgotten (here or in
+  // another tab) the owner's copy must stop counting: the public read decides again.
+  const owned = manageKey !== null ? owner.data : undefined;
+  const data = owned ?? visitor.data;
 
   if (!data) {
     if (leaving)
@@ -198,7 +208,7 @@ export function PublicPresetPage({ id }: { id: string }) {
   }
 
   const { preset, summary } = data;
-  const status = owner.data?.status ?? "listed";
+  const status = owned?.status ?? "listed";
   return (
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-2">
@@ -210,15 +220,15 @@ export function PublicPresetPage({ id }: { id: string }) {
         {status === "hidden" && (
           <p className="text-status-amber flex items-start gap-2 text-sm">
             <EyeOff className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            Hidden from the library: several people reported it, and it stays hidden until a
-            moderator reviews it. You can still edit it; editing doesn&apos;t list it again.
+            Hidden from the library until a moderator reviews it. You can still edit it; editing
+            doesn&apos;t list it again.
           </p>
         )}
         {staleKey && <StaleManageKey id={id} gone={ownerFailure.notFound} />}
         {ownerUnavailable && <OwnerViewUnavailable onRetry={retryOwner} />}
       </header>
 
-      <VisitorActions id={id} preset={preset} isOwner={owner.data !== undefined} />
+      <VisitorActions id={id} preset={preset} isOwner={owned !== undefined} />
 
       <Card>
         <CardContent className="pt-6">
@@ -230,7 +240,7 @@ export function PublicPresetPage({ id }: { id: string }) {
         </CardContent>
       </Card>
 
-      {owner.data && manageKey && (
+      {owned && manageKey && (
         <OwnerPanel
           id={id}
           manageKey={manageKey}
@@ -377,9 +387,8 @@ function OwnerPanel({
         onClose={() => {
           setReviewing(false);
         }}
-        onUpdated={(updated) => {
+        onUpdated={() => {
           setDraft(null);
-          cache.updated(updated);
         }}
       />
 

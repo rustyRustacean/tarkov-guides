@@ -191,9 +191,10 @@ describe("findBlockedPresetText", () => {
     const rules = preset().rules.map((rule) =>
       rule.id === "r2" ? { ...rule, note: "M4A1*" } : rule,
     );
-    expect(findBlockedPresetText(preset({ description: decoys, rules }))).toEqual({
+    expect(findBlockedPresetText(preset({ description: decoys, rules }))).toMatchObject({
       field: "note",
       ruleId: "r2",
+      unchecked: "too-many",
     });
   });
 
@@ -220,7 +221,7 @@ describe("findBlockedPresetText", () => {
     if (maskedIssue) expect(blockedFieldMessage(maskedIssue, masked)).not.toMatch(/asterisks/i);
   });
 
-  it("gives no asterisk hint when a field was refused only for the spent budget", () => {
+  it("says the preset has too many masked words when the spent budget is the reason", () => {
     const ends = ["qx", "qj", "xq", "jq"];
     const decoys = Array.from({ length: 32 }, (_, i) => {
       const end = ends[i % 4] ?? "qx";
@@ -231,7 +232,37 @@ describe("findBlockedPresetText", () => {
     );
     const spent = preset({ description: decoys, rules });
     const issue = findBlockedPresetText(spent);
-    expect(issue).toEqual({ field: "note", ruleId: "r2" });
-    if (issue) expect(blockedFieldMessage(issue, spent)).not.toMatch(/asterisks/i);
+    expect(issue).toMatchObject({ field: "note", ruleId: "r2" });
+    if (issue) {
+      expect(blockedFieldMessage(issue, spent)).toBe(
+        "The preset has more words with asterisks than the library can check. Remove some asterisks and try again.",
+      );
+    }
+  });
+
+  it("checks a masked word once per preset, however many fields repeat it", () => {
+    // 40 notes that each emphasize the same word: one word to check, not 40.
+    const rules = Array.from({ length: 40 }, (_, i) => ({
+      id: `r${String(i)}`,
+      kind: "ban" as const,
+      target: { type: "category" as const, id: "body-armor" },
+      note: `*must* bring rig ${String(i)}`,
+    }));
+    expect(findBlockedPresetText(preset({ rules }))).toBeNull();
+  });
+
+  it("refuses a masked word too long to check, and says to remove the asterisks", () => {
+    const long = preset({ description: `${"a".repeat(30)}*${"b".repeat(30)}` });
+    const issue = findBlockedPresetText(long);
+    expect(issue).toMatchObject({ field: "description" });
+    if (issue) expect(blockedFieldMessage(issue, long)).toMatch(/asterisks/i);
+    // A long word wrapped in emphasis gets the same advice.
+    const wrapped = preset({ name: `*${"x".repeat(30)}*` });
+    const wrappedIssue = findBlockedPresetText(wrapped);
+    expect(wrappedIssue).toMatchObject({ field: "name" });
+    if (wrappedIssue) expect(blockedFieldMessage(wrappedIssue, wrapped)).toMatch(/asterisks/i);
+    // Up to 24 letters, asterisks not counted, a masked word is checked as usual.
+    expect(findBlockedPresetText(preset({ description: "*internationalization*" }))).toBeNull();
+    expect(findBlockedPresetText(preset({ description: `*${"q".repeat(24)}*` }))).toBeNull();
   });
 });
