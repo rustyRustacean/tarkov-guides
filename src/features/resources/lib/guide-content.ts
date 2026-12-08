@@ -26,19 +26,35 @@ export interface GuideChapter {
 }
 
 /**
- * Reads the Hidden Mechanics chapters from `content/hidden-mechanics/*.mdx`.
- * Mirrors `pvp-guide/lib/tutorial-content.ts`: frontmatter and a
- * reading-time estimate only, so listing pages never pay for an MDX compile.
+ * Every hosted guide with chapters on disk. Each slug matches a `kind: "guide"`
+ * entry in `data/resources.ts` and a folder of chapters at
+ * `content/{slug}/*.mdx`; `guide-content.test.ts` checks both.
  */
-const CONTENT_DIR = path.join(process.cwd(), "src/features/resources/content/hidden-mechanics");
+export const GUIDE_SLUGS = ["hidden-mechanics"] as const;
+
+/** A hosted guide's slug, so a typo in a route fails typecheck rather than reading a missing folder. */
+export type GuideSlug = (typeof GUIDE_SLUGS)[number];
+
+/**
+ * Reads a guide's chapters from `content/{guide}/*.mdx`. Mirrors
+ * `pvp-guide/lib/tutorial-content.ts`: frontmatter and a reading-time
+ * estimate only, so listing pages never pay for an MDX compile.
+ */
+const CONTENT_ROOT = path.join(process.cwd(), "src/features/resources/content");
+
+function contentDir(guide: GuideSlug): string {
+  return path.join(CONTENT_ROOT, guide);
+}
 
 /** The body without self-closing JSX tags (citations, diagrams) or link targets, so reading time counts only prose. */
 function proseOnly(content: string): string {
   return content.replace(/<[^>]*\/>/g, "").replace(/\]\([^)]*\)/g, "]");
 }
 
-function readChapter(slug: string): GuideChapter {
-  const { data, content } = matter(fs.readFileSync(path.join(CONTENT_DIR, `${slug}.mdx`), "utf8"));
+function readChapter(guide: GuideSlug, slug: string): GuideChapter {
+  const { data, content } = matter(
+    fs.readFileSync(path.join(contentDir(guide), `${slug}.mdx`), "utf8"),
+  );
   return {
     slug,
     frontmatter: data as GuideChapterFrontmatter,
@@ -47,23 +63,26 @@ function readChapter(slug: string): GuideChapter {
   };
 }
 
-/** Every chapter slug, from the `.mdx` filenames. */
-export function getGuideChapterSlugs(): readonly string[] {
+/** Every chapter slug in a guide, from the `.mdx` filenames. */
+export function getGuideChapterSlugs(guide: GuideSlug): readonly string[] {
   return fs
-    .readdirSync(CONTENT_DIR)
+    .readdirSync(contentDir(guide))
     .filter((file) => file.endsWith(".mdx"))
     .map((file) => file.replace(/\.mdx$/, ""));
 }
 
-/** Every chapter, sorted by frontmatter `order`. */
-export function getGuideChapters(): readonly GuideChapter[] {
-  return getGuideChapterSlugs()
-    .map(readChapter)
+/** Every chapter in a guide, sorted by frontmatter `order`. */
+export function getGuideChapters(guide: GuideSlug): readonly GuideChapter[] {
+  return getGuideChapterSlugs(guide)
+    .map((slug) => readChapter(guide, slug))
     .sort((a, b) => a.frontmatter.order - b.frontmatter.order);
 }
 
 /** One chapter, its zero-based position in reading order, and its neighbours, or `undefined` for an unknown slug. */
-export function getGuideChapter(slug: string):
+export function getGuideChapter(
+  guide: GuideSlug,
+  slug: string,
+):
   | {
       chapter: GuideChapter;
       index: number;
@@ -71,7 +90,7 @@ export function getGuideChapter(slug: string):
       next: GuideChapter | undefined;
     }
   | undefined {
-  const chapters = getGuideChapters();
+  const chapters = getGuideChapters(guide);
   const index = chapters.findIndex((chapter) => chapter.slug === slug);
   const chapter = chapters[index];
   if (!chapter) return undefined;

@@ -1,13 +1,13 @@
 import { GuideChapterList } from "@/features/resources/components/guide/GuideChapterList";
 import { ResourceItemPage } from "@/features/resources/components/ResourceItemPage";
-import { getGuideChapters } from "@/features/resources/lib/guide-content";
+import { getGuideChapters, type GuideSlug } from "@/features/resources/lib/guide-content";
 import {
   hostedResourceMetadata,
   requireHostedResource,
 } from "@/features/resources/lib/resource-metadata";
 import { TransitionLink } from "@/shared/ui/transition-link/TransitionLink";
 
-const SLUG = "hidden-mechanics";
+const SLUG: GuideSlug = "hidden-mechanics";
 
 export const metadata = hostedResourceMetadata(SLUG);
 
@@ -30,7 +30,7 @@ export default function HiddenMechanicsRoute() {
           .
         </p>
       </div>
-      <GuideChapterList guideSlug={SLUG} chapters={getGuideChapters()} />
+      <GuideChapterList guideSlug={SLUG} chapters={getGuideChapters(SLUG)} />
     </ResourceItemPage>
   );
 }

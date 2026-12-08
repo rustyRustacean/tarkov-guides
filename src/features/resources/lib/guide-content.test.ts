@@ -1,15 +1,41 @@
 import { describe, expect, it } from "vitest";
 
 import { GUIDE_SOURCES } from "../data/guide-sources";
+import { HOSTED_RESOURCES } from "../data/resources";
 
 import { CITE_PATTERN, collectCitations } from "./guide-citations";
-import { getGuideChapter, getGuideChapters, getGuideChapterSlugs } from "./guide-content";
+import {
+  GUIDE_SLUGS,
+  getGuideChapter,
+  getGuideChapters,
+  getGuideChapterSlugs,
+} from "./guide-content";
 
-const chapters = getGuideChapters();
+const hiddenMechanics = getGuideChapters("hidden-mechanics");
+
+/** Every chapter of every guide, its slug prefixed with the guide's so failures name both. */
+const chapters = GUIDE_SLUGS.flatMap((guide) =>
+  getGuideChapters(guide).map((chapter) => ({ ...chapter, slug: `${guide}/${chapter.slug}` })),
+);
+
+describe("GUIDE_SLUGS", () => {
+  it("matches the hosted resources of kind guide", () => {
+    const guides = HOSTED_RESOURCES.filter((resource) => resource.kind === "guide");
+    expect(guides.map((resource) => resource.slug).sort()).toEqual([...GUIDE_SLUGS].sort());
+  });
+
+  it("has at least one chapter, with a unique frontmatter order, in every guide", () => {
+    for (const guide of GUIDE_SLUGS) {
+      const orders = getGuideChapters(guide).map((chapter) => chapter.frontmatter.order);
+      expect(orders.length, guide).toBeGreaterThan(0);
+      expect(new Set(orders).size, guide).toBe(orders.length);
+    }
+  });
+});
 
 describe("getGuideChapters", () => {
-  it("reads every chapter, sorted by a unique frontmatter order", () => {
-    expect(chapters.map((chapter) => chapter.slug)).toEqual([
+  it("reads every Hidden Mechanics chapter in frontmatter order", () => {
+    expect(hiddenMechanics.map((chapter) => chapter.slug)).toEqual([
       "ai-vision",
       "hitboxes-and-damage",
       "penetration",
@@ -17,8 +43,6 @@ describe("getGuideChapters", () => {
       "map-hazards",
       "frame-rate",
     ]);
-    const orders = chapters.map((chapter) => chapter.frontmatter.order);
-    expect(new Set(orders).size).toBe(orders.length);
   });
 
   it("parses complete frontmatter and strips it from the body", () => {
@@ -33,27 +57,31 @@ describe("getGuideChapters", () => {
   });
 
   it("lists the same slugs as getGuideChapterSlugs", () => {
-    expect(getGuideChapterSlugs().slice().sort()).toEqual(
-      chapters.map((chapter) => chapter.slug).sort(),
-    );
+    for (const guide of GUIDE_SLUGS) {
+      expect(getGuideChapterSlugs(guide).slice().sort(), guide).toEqual(
+        getGuideChapters(guide)
+          .map((chapter) => chapter.slug)
+          .sort(),
+      );
+    }
   });
 });
 
 describe("getGuideChapter", () => {
   it("returns a chapter with its position and neighbours", () => {
-    const found = getGuideChapter("hitboxes-and-damage");
+    const found = getGuideChapter("hidden-mechanics", "hitboxes-and-damage");
     expect(found?.index).toBe(1);
     expect(found?.previous?.slug).toBe("ai-vision");
     expect(found?.next?.slug).toBe("penetration");
   });
 
   it("has no previous for the first chapter and no next for the last", () => {
-    expect(getGuideChapter("ai-vision")?.previous).toBeUndefined();
-    expect(getGuideChapter("frame-rate")?.next).toBeUndefined();
+    expect(getGuideChapter("hidden-mechanics", "ai-vision")?.previous).toBeUndefined();
+    expect(getGuideChapter("hidden-mechanics", "frame-rate")?.next).toBeUndefined();
   });
 
   it("returns undefined for an unknown chapter", () => {
-    expect(getGuideChapter("nope")).toBeUndefined();
+    expect(getGuideChapter("hidden-mechanics", "nope")).toBeUndefined();
   });
 });
 
@@ -78,8 +106,10 @@ describe("guide chapter content", () => {
     expect([...registered].filter((id) => !cited.has(id))).toEqual([]);
   });
 
-  it("cites at least one source in every chapter", () => {
-    for (const { slug, content } of chapters) {
+  // Hidden Mechanics retells outside research, so every chapter must credit it. Other guides
+  // (the Sherpa Guide teaches the team's own methods) may cite nothing.
+  it("cites at least one source in every Hidden Mechanics chapter", () => {
+    for (const { slug, content } of hiddenMechanics) {
       expect(collectCitations(content).length, slug).toBeGreaterThan(0);
     }
   });
