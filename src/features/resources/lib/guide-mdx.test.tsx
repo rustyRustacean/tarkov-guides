@@ -40,6 +40,19 @@ describe("compileGuideChapter", () => {
     ).toBeVisible();
   });
 
+  it("renders a sherpa note with its markdown body as prose", async () => {
+    // Indented the way Prettier formats a note's body in a chapter.
+    const { content } = await compileGuideChapter(
+      ["<SherpaNote>", "  Ask what they **already know** first.", "</SherpaNote>"].join("\n"),
+    );
+    render(content);
+
+    const note = screen.getByRole("complementary", { name: "Sherpa note" });
+    expect(note).toHaveTextContent("Ask what they already know first.");
+    expect(screen.getByText("already know").tagName).toBe("STRONG");
+    expect(screen.getByText(/Ask what they/).tagName).toBe("P");
+  });
+
   it("refuses a source that isn't in the registry", async () => {
     await expect(compileGuideChapter('<Cite id="nobody-nothing" />')).rejects.toThrow(
       /nobody-nothing/,

@@ -6,6 +6,7 @@ import { MDX_OPTIONS } from "@/features/pvp-guide/lib/mdx";
 
 import { Cite } from "../components/guide/Cite";
 import { GUIDE_DIAGRAMS } from "../components/guide/diagrams";
+import { SherpaNote } from "../components/guide/SherpaNote";
 import { getGuideSource } from "../data/guide-sources";
 
 import { collectCitations, type SourcedCitation } from "./guide-citations";
@@ -33,6 +34,7 @@ export async function compileGuideChapter(
     source: body,
     components: {
       ...GUIDE_DIAGRAMS,
+      SherpaNote,
       Cite: ({ id, t }: { id: string; t?: string }) => {
         const number = numbers.get(id);
         if (number === undefined) {

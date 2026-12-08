@@ -3,6 +3,7 @@ import {
   Box,
   Calculator,
   Cog,
+  Compass,
   Crosshair,
   Database,
   GitCompare,
@@ -99,6 +100,19 @@ export const HOSTED_RESOURCES: readonly HostedResource[] = [
     modes: ["PVP", "PVP_SEASONAL", "PVE"],
     checked: "2026-11",
     icon: Cog,
+  },
+  {
+    slug: "sherpa-guide",
+    title: "Sherpa Guide",
+    // Placeholder summary: rewrite once the chapters are written.
+    summary:
+      "What a Sherpa session covers, from the first questions to the post-raid review: the theory behind meds, ammo, armor and traders, preparing for a raid, how the raid runs, and what comes after.",
+    kind: "guide",
+    // A session teaches the same fundamentals in every mode, so the item covers all three
+    // rather than following the header.
+    modes: ["PVP", "PVP_SEASONAL", "PVE"],
+    checked: "2026-12",
+    icon: Compass,
   },
 ];
 

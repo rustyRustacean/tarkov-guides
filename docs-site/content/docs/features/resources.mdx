@@ -55,6 +55,17 @@ Once an item gets regular repeat use or grows several views, it moves to its own
   - Diagrams are inline SVG components in `components/guide/diagrams/` (bot vision ranges, overflow damage, the ricochet window, a minefield), registered by name in `GUIDE_DIAGRAMS` so MDX can use `<BotVisionDiagram />`. They draw with theme classes (`fill-status-*`, `fill-foreground`), so they follow the active theme, and each has an accessible name and a caption that says the same thing in words. To add the PvP guide's `VideoClip` or `ImageCompareSlider`, register it in `guide-mdx.tsx`.
   - Research notes (translated transcripts with timestamps) stay local in `research/mechanics-guide/` and are never committed. Transcripts came from YouTube captions through yt-dlp; Russian ones were translated by hand and checked against YouTube's machine translation.
 
+- **Sherpa Guide** (`/resources/sherpa-guide`, kind `guide`, in progress): what a Sherpa session covers, in five chapters that follow a session in order: Intro Questions, Pre-Raid Theory (meds, ammo, armor, stash, traders and settings as sections of one chapter), Approaching a Raid, During the Raid, and Post-Raid. It's written for two readers at once: the team's own sherpas, as a reference for running a session, and any player who wants to learn the game or see what a ticket covers. It covers all three modes, since a session teaches the same fundamentals in each.
+  - Chapters live in `content/sherpa-guide/*.mdx` and use the same loader, compiler, chapter page and chapter list as Hidden Mechanics. Citations are optional here, since the guide teaches the team's own methods rather than retelling outside research.
+  - Teaching tips meant only for the sherpa go in `<SherpaNote>...</SherpaNote>` (`components/guide/SherpaNote.tsx`, registered in `guide-mdx.tsx`): a labelled `aside` whose body keeps the chapter's prose styling. Everything outside a note is written for the player.
+  - Status: the structure is built and every section shows a "Not written yet." placeholder, as do the hub intro and card summary. The prose follows the sherpa team's teaching methods and is written in a later change.
+
+## Adding a guide
+
+1. Add a `kind: "guide"` entry to `HOSTED_RESOURCES` and its slug to `GUIDE_SLUGS` in `lib/guide-content.ts` (the content test fails when the two disagree).
+2. Put the chapters in `src/features/resources/content/{slug}/*.mdx` with the frontmatter above.
+3. Copy the two thin routes from `src/app/resources/sherpa-guide/` (`page.tsx` for the intro and chapter list, `[chapter]/page.tsx` for a chapter) and change `SLUG`.
+
 ## History
 
 The page started as External Resources at `/external-resources` (community links only). Issue #68 turned it into this hub; the old URL permanently redirects to `/resources#community` (`next.config.ts`).

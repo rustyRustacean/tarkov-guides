@@ -30,7 +30,7 @@ export interface GuideChapter {
  * entry in `data/resources.ts` and a folder of chapters at
  * `content/{slug}/*.mdx`; `guide-content.test.ts` checks both.
  */
-export const GUIDE_SLUGS = ["hidden-mechanics"] as const;
+export const GUIDE_SLUGS = ["hidden-mechanics", "sherpa-guide"] as const;
 
 /** A hosted guide's slug, so a typo in a route fails typecheck rather than reading a missing folder. */
 export type GuideSlug = (typeof GUIDE_SLUGS)[number];

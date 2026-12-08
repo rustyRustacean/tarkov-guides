@@ -45,6 +45,16 @@ describe("getGuideChapters", () => {
     ]);
   });
 
+  it("reads the Sherpa Guide chapters in session order", () => {
+    expect(getGuideChapters("sherpa-guide").map((chapter) => chapter.slug)).toEqual([
+      "intro-questions",
+      "pre-raid",
+      "approaching-a-raid",
+      "during-the-raid",
+      "post-raid",
+    ]);
+  });
+
   it("parses complete frontmatter and strips it from the body", () => {
     for (const { slug, frontmatter, content, readingTimeMinutes } of chapters) {
       expect(frontmatter.title, slug).toBeTruthy();
