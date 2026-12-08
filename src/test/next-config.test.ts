@@ -59,8 +59,16 @@ describe("next.config", () => {
         protocol: "https",
         hostname: "cdn.example.com",
         pathname: preview.src,
-        search: `?v=${preview.capturedAt}`,
+        search: `?v=${preview.version}`,
       });
     }
   });
+
+  it.each(["https://cdn.example.com/", "https://cdn.example.com/assets", "http://cdn.example.com"])(
+    "refuses an asset CDN origin that isn't a bare https origin: %s",
+    async (origin) => {
+      vi.stubEnv("NEXT_PUBLIC_ASSET_CDN_URL", origin);
+      await expect(import("../../next.config")).rejects.toThrow(/bare https origin/);
+    },
+  );
 });

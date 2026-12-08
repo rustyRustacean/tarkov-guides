@@ -5,7 +5,8 @@
     "width": 1280,
     "height": 3200,
     "scroll": true,
-    "capturedAt": "2026-11-20"
+    "capturedAt": "2026-11-20",
+    "version": "e2c126509ba1"
   },
   "arena-maps": {
     "url": "https://arena-esports.com/en/maps/blastgang/fort",
@@ -13,7 +14,8 @@
     "width": 1280,
     "height": 800,
     "scroll": false,
-    "capturedAt": "2026-11-20"
+    "capturedAt": "2026-11-20",
+    "version": "b7afd14354f0"
   },
   "reemr-3d-maps": {
     "url": "https://reemr.se",
@@ -21,7 +23,8 @@
     "width": 1280,
     "height": 2336,
     "scroll": true,
-    "capturedAt": "2026-11-20"
+    "capturedAt": "2026-11-20",
+    "version": "357216d3d077"
   },
   "mrsouer-guides": {
     "url": "https://mrsouer.com/guides/eft",
@@ -29,7 +32,8 @@
     "width": 1280,
     "height": 2365,
     "scroll": true,
-    "capturedAt": "2026-11-20"
+    "capturedAt": "2026-11-20",
+    "version": "b09246510530"
   },
   "eft-boss": {
     "url": "https://eftboss.com",
@@ -37,7 +41,8 @@
     "width": 1280,
     "height": 3200,
     "scroll": true,
-    "capturedAt": "2026-11-20"
+    "capturedAt": "2026-11-20",
+    "version": "6a3e0ff6b0aa"
   },
   "tarkov-btr": {
     "url": "https://tarkovbtr.com",
@@ -45,7 +50,8 @@
     "width": 1280,
     "height": 800,
     "scroll": false,
-    "capturedAt": "2026-11-20"
+    "capturedAt": "2026-11-20",
+    "version": "e3063c2063eb"
   },
   "db4tarkov": {
     "url": "https://db4tarkov.com",
@@ -53,7 +59,8 @@
     "width": 1280,
     "height": 800,
     "scroll": false,
-    "capturedAt": "2026-11-20"
+    "capturedAt": "2026-11-20",
+    "version": "dbd6c83a8426"
   },
   "tarkov-perks": {
     "url": "https://tarkovperks.com",
@@ -61,7 +68,8 @@
     "width": 1280,
     "height": 3200,
     "scroll": true,
-    "capturedAt": "2026-11-20"
+    "capturedAt": "2026-11-20",
+    "version": "4997a7fe5578"
   },
   "tarkov-changes": {
     "url": "https://changes.tarkov-changes.com/latest",
@@ -69,6 +77,7 @@
     "width": 1280,
     "height": 800,
     "scroll": false,
-    "capturedAt": "2026-11-20"
+    "capturedAt": "2026-11-20",
+    "version": "1f5040f2ffd4"
   }
 }

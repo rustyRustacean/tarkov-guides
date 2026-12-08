@@ -61,7 +61,7 @@ export function CommunityPreviewCard({
         )}
       >
         <Image
-          src={assetPath(preview.src, preview.capturedAt)}
+          src={assetPath(preview.src, preview.version)}
           alt=""
           fill
           sizes={

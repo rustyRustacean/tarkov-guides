@@ -46,9 +46,21 @@ if ((vercelEnv === "production" || vercelEnv === "preview") && !ASSET_CDN_URL) {
 }
 
 /**
+ * `assetPath()` appends `/images/...` to the origin as plain text, and the
+ * image patterns below match paths from the root, so a trailing slash or a
+ * path prefix (`https://cdn.example.com/`) would break every optimized
+ * image. Only a bare `https://` origin is accepted.
+ */
+if (ASSET_CDN_URL && !/^https:\/\/[^/?#]+$/.test(ASSET_CDN_URL)) {
+  throw new Error(
+    `NEXT_PUBLIC_ASSET_CDN_URL must be a bare https origin with no trailing slash or path, like https://cdn.example.com (got ${ASSET_CDN_URL}).`,
+  );
+}
+
+/**
  * The CDN images `next/image` may optimize: anything under `/images/` with
  * no query string, plus each community screenshot at exactly its current
- * version (`assetPath(src, capturedAt)` in `CommunityPreviewCard`). Every
+ * version (`assetPath(src, version)` in `CommunityPreviewCard`). Every
  * other path or query is refused, so nobody can spend the Hobby plan's
  * image transformations by requesting the same image under made-up URLs.
  */
@@ -64,7 +76,7 @@ const imageRemotePatterns = assetCdnHostname
         protocol: "https" as const,
         hostname: assetCdnHostname,
         pathname: preview.src,
-        search: assetVersionSearch(preview.capturedAt),
+        search: assetVersionSearch(preview.version),
       })),
     ]
   : [];

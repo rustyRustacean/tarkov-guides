@@ -43,6 +43,7 @@ function preview(id: string, scroll: boolean): CommunityPreview {
     height: scroll ? 3200 : 800,
     scroll,
     capturedAt: "2026-11-20",
+    version: "e2c126509ba1",
   };
 }
 

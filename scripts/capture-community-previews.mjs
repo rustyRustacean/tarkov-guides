@@ -8,16 +8,16 @@
 // and whether the page is long enough for the scroll-on-hover preview).
 // Re-run it after a site redesigns, or each wipe. Needs network access and
 // Playwright's Chromium (already installed for the e2e tests). Afterwards,
-// upload the new JPEGs to the R2 asset CDN under the same names, then
-// deploy: the cards put the capture date in the CDN URL, so the 31 day
-// optimized image cache (images.minimumCacheTTL) shows the new screenshot.
-// A second capture on the same day keeps the same URL and the first
-// optimized copy, so redo a bad capture on a later day.
+// upload the new JPEGs to the R2 asset CDN under the same names BEFORE you
+// push: each card's CDN URL carries a hash of its image (`version`), and
+// the first visit to a new URL, even on a Preview deployment, fixes what
+// Vercel's optimizer caches for it for 31 days (images.minimumCacheTTL).
 //
 // A page counts as long enough to scroll when it's at least two screens
 // tall; shorter pages get a single-screen still. Tall pages are cut at four
 // screens, which is all the hover preview has time to show.
 
+import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -31,6 +31,11 @@ const MANIFEST = join(root, "src", "features", "resources", "data", "community-p
 const VIEWPORT = { width: 1280, height: 800 };
 const SCROLL_MIN_HEIGHT = VIEWPORT.height * 2;
 const MAX_CAPTURE_HEIGHT = VIEWPORT.height * 4;
+
+/** The first 12 hex characters of the image's SHA-256, its `version` in the manifest. */
+function imageVersion(bytes) {
+  return createHash("sha256").update(bytes).digest("hex").slice(0, 12);
+}
 
 /** Waits until every <img> on the page has finished loading (or failed), up to `timeout` ms. */
 async function waitForImages(page, timeout = 15000) {
@@ -137,7 +142,7 @@ async function capture(browser, target) {
     const height = scroll ? Math.min(pageHeight, MAX_CAPTURE_HEIGHT) : VIEWPORT.height;
     if (scroll) await hidePinnedOverlays(page);
 
-    await page.screenshot({
+    const image = await page.screenshot({
       path: join(IMAGE_DIR, `${target.id}.jpg`),
       type: "jpeg",
       quality: 80,
@@ -154,6 +159,7 @@ async function capture(browser, target) {
       height,
       scroll,
       capturedAt: new Date().toISOString().slice(0, 10),
+      version: imageVersion(image),
     };
   } finally {
     await page.close();
