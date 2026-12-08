@@ -1,11 +1,11 @@
 import { useMemo } from "react";
 
-import { useStoredValue, writeStoredValue } from "./local-storage-value";
+import { useStoredValue, writeStoredValue } from "@/shared/lib/persistence/local-storage-value";
 
 /**
  * The reader's modifier picks, kept in `localStorage` as a JSON id list so
  * a plan survives a reload. Storage access (blocked storage, other tabs,
- * server render) is handled by `local-storage-value.ts`.
+ * server render) is handled by `shared/lib/persistence/local-storage-value.ts`.
  */
 
 /** Parses stored picks, keeping only ids in `validIds`, in their stored order. */

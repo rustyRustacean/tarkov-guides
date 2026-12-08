@@ -66,7 +66,8 @@ function parseListPrice(value: string): number | null {
  * The fee can take the player's own discount. "Intelligence Center level 3
  * built" follows the active profile's Hideout tab for the header's mode
  * until the reader ticks or unticks it here (an override for that profile
- * and mode, this visit only). It's worked out on every render rather than copied
+ * and mode, this visit only, dropped again once it matches the profile).
+ * It's worked out on every render rather than copied
  * into state once, so the progress store hydrating after the first render
  * still updates it. The Hideout Management level is saved in this browser
  * per profile and mode, since the site tracks skills nowhere else.
@@ -260,7 +261,16 @@ export function FleaFeeCalculator() {
                   checked={intelCenter3}
                   onChange={(event) => {
                     const checked = event.target.checked;
-                    setIntelOverride((current) => ({ ...current, [overrideKey]: checked }));
+                    // Back in line with the profile: drop the override, so
+                    // the box follows the profile again.
+                    setIntelOverride((current) => {
+                      const others = Object.fromEntries(
+                        Object.entries(current).filter(([key]) => key !== overrideKey),
+                      );
+                      return checked === profileHasIntel3
+                        ? others
+                        : { ...others, [overrideKey]: checked };
+                    });
                   }}
                   aria-describedby={intelHintId}
                 />
@@ -275,7 +285,9 @@ export function FleaFeeCalculator() {
                   }${intelCenter3 === profileHasIntel3 ? "." : ", changed here for this visit."}`
                 ) : (
                   <>
-                    Track your hideout in the{" "}
+                    {activeProfileId === null
+                      ? "Track your hideout in the "
+                      : `Set up a ${modeLabel} character in the `}
                     <TransitionLink
                       href="/progress-tracker"
                       className="hover:text-foreground underline underline-offset-2"

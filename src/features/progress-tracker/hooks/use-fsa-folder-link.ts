@@ -12,6 +12,7 @@ import {
   resolveConflict as resolveConflictWithAdapter,
   unlink as unlinkAdapter,
 } from "../persistence/fsa-folder-adapter";
+import { restoreSnapshot } from "../persistence/restore-snapshot";
 import { serializeSnapshot } from "../persistence/serialize";
 import { useProgressTrackerStore } from "../store";
 
@@ -72,7 +73,7 @@ export function useFsaFolderLink(): UseFsaFolderLinkResult {
         toast({ message: "Backup folder linked" });
         break;
       case "restored":
-        useProgressTrackerStore.getState().hydrate(result.snapshot);
+        restoreSnapshot(result.snapshot);
         await refreshStatus();
         toast({ message: "Backup folder linked - existing backup restored" });
         break;
@@ -91,7 +92,7 @@ export function useFsaFolderLink(): UseFsaFolderLinkResult {
     setPendingConflict(null);
 
     if (result) {
-      useProgressTrackerStore.getState().hydrate(result);
+      restoreSnapshot(result);
       toast({ message: "Replaced with the folder's backup" });
     } else {
       toast({ message: "Kept local progress - folder overwritten" });

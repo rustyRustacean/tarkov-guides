@@ -1,9 +1,10 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * A string kept in `localStorage` for one key, shared by the Resources
- * tools that remember a reader's choices (Seasonal Modifier Planner picks,
- * the Flea Fee Calculator's Hideout Management level). Read through
+ * A string kept in `localStorage` for one key: small reader choices such as
+ * the Seasonal Modifier Planner's picks and the Flea Fee Calculator's
+ * Hideout Management level, and the Progress Tracker's per-profile keys
+ * (`features/progress-tracker/persistence/profile-storage.ts`). Read through
  * `useSyncExternalStore`, so storage is the source of truth, not React
  * state, with an in-memory copy so saving still works this visit when
  * storage is blocked (private windows, disabled site data). The server

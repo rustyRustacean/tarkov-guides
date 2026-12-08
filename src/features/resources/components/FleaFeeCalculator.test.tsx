@@ -9,9 +9,10 @@ import {
   fleaFeeDiscount,
 } from "@/shared/lib/flea-market/flea-tax";
 import { formatRoubles } from "@/shared/lib/format-roubles";
+import { removeStoredValuesWithPrefix } from "@/shared/lib/persistence/local-storage-value";
 import { useTarkovGameData } from "@/shared/lib/tarkov-api/use-tarkov-game-data";
 
-import { clearHideoutManagementLevels, hideoutManagementKey } from "../lib/flea-discount-storage";
+import { hideoutManagementKey } from "../lib/flea-discount-storage";
 import { makeNormalizedItem } from "../test-fixtures";
 
 import { FleaFeeCalculator } from "./FleaFeeCalculator";
@@ -99,8 +100,7 @@ function listingFee(): HTMLElement {
 beforeEach(() => {
   useProgressTrackerStore.setState(initialProgressState, true);
   mockGameData([GPU, NOTE]);
-  clearHideoutManagementLevels();
-  window.localStorage.clear();
+  removeStoredValuesWithPrefix("tarkovguides.");
 });
 
 describe("FleaFeeCalculator", () => {
@@ -249,7 +249,40 @@ describe("FleaFeeCalculator fee discounts", () => {
     expect(intelCheckbox()).toHaveAccessibleDescription("Built in your PvP profile's hideout.");
   });
 
-  it("uses the level set before making a profile until the profile sets its own", () => {
+  it("follows the profile again once the box is put back in line with it", () => {
+    createProfile(["PVP"], ["PVP"]);
+    render(<FleaFeeCalculator />);
+    fireEvent.click(intelCheckbox());
+    fireEvent.click(intelCheckbox());
+
+    act(() => {
+      useProgressTrackerStore.setState((state) => ({
+        progressByProfile: Object.fromEntries(
+          Object.entries(state.progressByProfile).map(([key, bucket]) => [
+            key,
+            { ...bucket, hideoutBuilt: {} },
+          ]),
+        ),
+      }));
+    });
+
+    expect(intelCheckbox()).not.toBeChecked();
+  });
+
+  it("asks a profile with no character in the header's mode to set one up", () => {
+    createProfile(["PVP"], ["PVP"]);
+    act(() => {
+      useProgressTrackerStore.getState().switchMode("PVE");
+    });
+    render(<FleaFeeCalculator />);
+
+    expect(intelCheckbox()).not.toBeChecked();
+    expect(intelCheckbox()).toHaveAccessibleDescription(
+      "Set up a PvE character in the Progress Tracker to fill this in for you.",
+    );
+  });
+
+  it("starts a new profile at level 0, not the level set without one", () => {
     render(<FleaFeeCalculator />);
     fireEvent.click(intelCheckbox());
     fireEvent.change(screen.getByLabelText("Hideout Management level"), {
@@ -260,7 +293,7 @@ describe("FleaFeeCalculator fee discounts", () => {
       createProfile(["PVP"], ["PVP"]);
     });
 
-    expect(screen.getByLabelText("Hideout Management level")).toHaveValue(40);
+    expect(screen.getByLabelText("Hideout Management level")).toHaveValue(0);
   });
 
   it("keeps an override to the profile it was made for", () => {

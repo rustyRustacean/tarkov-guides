@@ -2,7 +2,12 @@ import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  clearHideoutManagementLevels,
+  clearProfileStorage,
+  profileStorageKey,
+} from "@/features/progress-tracker/persistence/profile-storage";
+import { removeStoredValuesWithPrefix } from "@/shared/lib/persistence/local-storage-value";
+
+import {
   hideoutManagementKey,
   parseHideoutManagementLevel,
   saveHideoutManagementLevel,
@@ -10,8 +15,7 @@ import {
 } from "./flea-discount-storage";
 
 beforeEach(() => {
-  clearHideoutManagementLevels();
-  window.localStorage.clear();
+  removeStoredValuesWithPrefix("tarkovguides.");
 });
 
 afterEach(() => {
@@ -19,44 +23,33 @@ afterEach(() => {
 });
 
 describe("hideoutManagementKey", () => {
-  it("has one key per profile and mode, and one per mode with no profile", () => {
+  it("is per-character tracker data with a profile, and one key per mode without", () => {
     expect(hideoutManagementKey("main", "PVP")).toBe(
-      "tarkovguides.flea-fee-hideout-management.main.PVP",
+      profileStorageKey("main", "PVP", "flea-fee-hideout-management"),
     );
     expect(hideoutManagementKey(null, "PVE")).toBe("tarkovguides.flea-fee-hideout-management.PVE");
   });
 });
 
-describe("clearHideoutManagementLevels", () => {
-  it("removes one profile's levels in every mode, or every level", () => {
+describe("a profile's level", () => {
+  it("goes when the tracker clears that character or profile, and the no-profile level stays", () => {
     saveHideoutManagementLevel("main", "PVP", 51);
     saveHideoutManagementLevel("main", "PVE", 30);
-    saveHideoutManagementLevel("alt", "PVP", 5);
     saveHideoutManagementLevel(null, "PVP", 10);
-
-    clearHideoutManagementLevels("main");
-
-    expect(window.localStorage.getItem(hideoutManagementKey("main", "PVP"))).toBeNull();
-    expect(window.localStorage.getItem(hideoutManagementKey("main", "PVE"))).toBeNull();
-    expect(window.localStorage.getItem(hideoutManagementKey("alt", "PVP"))).toBe("5");
-    expect(window.localStorage.getItem(hideoutManagementKey(null, "PVP"))).toBe("10");
-
-    clearHideoutManagementLevels();
-
-    expect(window.localStorage.getItem(hideoutManagementKey("alt", "PVP"))).toBeNull();
-    expect(window.localStorage.getItem(hideoutManagementKey(null, "PVP"))).toBeNull();
-  });
-
-  it("updates a mounted reader", () => {
-    saveHideoutManagementLevel("main", "PVP", 51);
-    const { result } = renderHook(() => useHideoutManagementLevel("main", "PVP"));
-    expect(result.current).toBe(51);
+    const { result } = renderHook(() => useHideoutManagementLevel("main", "PVE"));
+    expect(result.current).toBe(30);
 
     act(() => {
-      clearHideoutManagementLevels("main");
+      clearProfileStorage("main", "PVE");
     });
 
     expect(result.current).toBe(0);
+    expect(window.localStorage.getItem(hideoutManagementKey("main", "PVP"))).toBe("51");
+
+    clearProfileStorage();
+
+    expect(window.localStorage.getItem(hideoutManagementKey("main", "PVP"))).toBeNull();
+    expect(window.localStorage.getItem(hideoutManagementKey(null, "PVP"))).toBe("10");
   });
 });
 
@@ -123,15 +116,9 @@ describe("useHideoutManagementLevel", () => {
     expect(none.result.current).toBe(0);
   });
 
-  it("uses the no-profile level until the profile saves its own", () => {
+  it("never borrows the no-profile level for a profile", () => {
     saveHideoutManagementLevel(null, "PVP", 40);
     const { result } = renderHook(() => useHideoutManagementLevel("main", "PVP"));
-    expect(result.current).toBe(40);
-
-    act(() => {
-      saveHideoutManagementLevel("main", "PVP", 0);
-    });
-
     expect(result.current).toBe(0);
   });
 
