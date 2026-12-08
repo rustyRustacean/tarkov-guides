@@ -1,3 +1,6 @@
+import communityPreviews from "./src/features/resources/data/community-previews.json";
+import { assetVersionSearch } from "./src/shared/lib/asset-cdn";
+
 import type { NextConfig } from "next";
 
 /**
@@ -18,15 +21,53 @@ const STATIC_ASSET_CACHE_CONTROL = "public, max-age=86400, must-revalidate";
 const isDev = process.env.NODE_ENV === "development";
 
 /**
- * The Cloudflare R2 CDN origin for bundled map/video/image assets (see
- * `src/shared/lib/asset-cdn.ts`) - unset locally/in tests, so every block
- * below that references it degrades to the pre-CDN behavior automatically.
+ * The Cloudflare R2 CDN origin for map/video/image assets (see
+ * `src/shared/lib/asset-cdn.ts`). Unset locally and in tests, where every
+ * block below that references it falls back to serving `public/` directly.
  * Read here (not hardcoded) so `img-src`/`media-src`/`images.remotePatterns`
  * never drift out of sync with the actual runtime origin `assetPath()`
  * resolves against.
  */
 const ASSET_CDN_URL = process.env.NEXT_PUBLIC_ASSET_CDN_URL;
 const assetCdnHostname = ASSET_CDN_URL ? new URL(ASSET_CDN_URL).hostname : null;
+
+/**
+ * `.vercelignore` keeps `public/maps` and `public/videos` out of Vercel
+ * deployments, so a Production or Preview build without the CDN origin
+ * would ship a site whose maps and videos all 404. Fail that build instead.
+ * Keyed on `VERCEL_ENV`, not `VERCEL`: the Vercel CLI also sets `VERCEL`
+ * for a local `vercel dev`, which serves `public/` and has no CDN origin.
+ */
+const vercelEnv = process.env.VERCEL_ENV;
+if ((vercelEnv === "production" || vercelEnv === "preview") && !ASSET_CDN_URL) {
+  throw new Error(
+    "NEXT_PUBLIC_ASSET_CDN_URL is not set for this Vercel environment. Maps and videos are only on the R2 asset CDN (see .vercelignore).",
+  );
+}
+
+/**
+ * The CDN images `next/image` may optimize: anything under `/images/` with
+ * no query string, plus each community screenshot at exactly its current
+ * version (`assetPath(src, capturedAt)` in `CommunityPreviewCard`). Every
+ * other path or query is refused, so nobody can spend the Hobby plan's
+ * image transformations by requesting the same image under made-up URLs.
+ */
+const imageRemotePatterns = assetCdnHostname
+  ? [
+      {
+        protocol: "https" as const,
+        hostname: assetCdnHostname,
+        pathname: "/images/**",
+        search: "",
+      },
+      ...Object.values(communityPreviews).map((preview) => ({
+        protocol: "https" as const,
+        hostname: assetCdnHostname,
+        pathname: preview.src,
+        search: assetVersionSearch(preview.capturedAt),
+      })),
+    ]
+  : [];
 
 /**
  * Baseline CSP (pre-production security pass). `script-src`/`style-src`
@@ -99,7 +140,18 @@ const SECURITY_HEADERS = [
 const nextConfig: NextConfig = {
   devIndicators: false,
   images: {
-    remotePatterns: assetCdnHostname ? [{ protocol: "https", hostname: assetCdnHostname }] : [],
+    remotePatterns: imageRemotePatterns,
+    /**
+     * 31 days instead of Next 16's 4 hour default. The R2 CDN sends no
+     * `Cache-Control`, so this alone sets how long Vercel keeps each
+     * optimized copy, and at 4 hours crawler hits re-made the same few
+     * images all month (4,035 of the Hobby plan's 5,000 transformations,
+     * Nov 7 to Dec 7, 2026). There is no invalidation: an image replaced
+     * on R2 under the same name keeps its old optimized copy for up to 31
+     * days, so give a changed image a new filename or a version
+     * (`assetPath(src, version)`, as the community screenshots do).
+     */
+    minimumCacheTTL: 2678400,
   },
   /**
    * The External Resources page became the community section of the
@@ -111,6 +163,14 @@ const nextConfig: NextConfig = {
       { source: "/external-resources", destination: "/resources#community", permanent: true },
     ]);
   },
+  /**
+   * The asset folder rules only apply where `public/` itself serves those
+   * files (local runs, or a deployment without the CDN); production loads
+   * them from R2. They use `:path+` (one or more segments), not `:path*`:
+   * `/maps/:path*` also matched the `/maps` page itself, so browsers kept
+   * its HTML for a day and could load a page whose chunks a newer deploy
+   * had already replaced.
+   */
   headers() {
     return [
       {
@@ -118,15 +178,15 @@ const nextConfig: NextConfig = {
         headers: SECURITY_HEADERS,
       },
       {
-        source: "/videos/:path*",
+        source: "/videos/:path+",
         headers: [{ key: "Cache-Control", value: STATIC_ASSET_CACHE_CONTROL }],
       },
       {
-        source: "/maps/:path*",
+        source: "/maps/:path+",
         headers: [{ key: "Cache-Control", value: STATIC_ASSET_CACHE_CONTROL }],
       },
       {
-        source: "/images/:path*",
+        source: "/images/:path+",
         headers: [{ key: "Cache-Control", value: STATIC_ASSET_CACHE_CONTROL }],
       },
     ];

@@ -465,11 +465,12 @@ export const MAP_CONFIGS: Readonly<Record<string, MapConfig>> = {
     ],
     // The one LOCAL tile pyramid: unlike the other tile-backed maps, whose
     // tiles are an optional Satellite View on top of a local SVG Overview,
-    // these tiles ARE Ice Breaker's default Overview, so leaving them on the
-    // CDN would have made this the only map whose default view needed the
-    // internet. The full z0-z5 pyramid (1365 tiles, ~5.5MB, from the same
-    // assets.tarkov.dev path; see public/maps/SOURCES.md) is bundled under
-    // public/ instead, so all 13 maps' default views ship with the site.
+    // these tiles ARE Ice Breaker's default Overview, so leaving them on
+    // tarkov.dev's CDN would have made this the only map whose default view
+    // depended on someone else's server. The full z0-z5 pyramid (1365 tiles,
+    // ~5.5MB, from the same assets.tarkov.dev path; see public/maps/SOURCES.md)
+    // is kept under public/ instead (served from our R2 asset CDN in
+    // production), so all 13 maps' default views are our own files.
     tileUrl: assetPath("/maps/tiles/icebreaker/06_infirmary/{z}/{x}/{y}.png"),
     minNativeZoom: 2,
     maxNativeZoom: 5,
@@ -500,7 +501,7 @@ export function getMapConfig(normalizedName: string): MapConfig | undefined {
 /**
  * First-visit / fallback variant for a map: `overview`, then `2d`, then
  * whatever's listed first. `overview` first per user direction: every one of
- * the 13 maps has one, it ships with the site (no CDN tiles), and it draws
+ * the 13 maps has one, it's our own file (no third-party tiles), and it draws
  * markers (`variantHasAccurateMarkers`), so a map opens on a view where task,
  * exit and spawn markers show without a switch. `2d` stays as the fallback
  * for a variant list without an overview.

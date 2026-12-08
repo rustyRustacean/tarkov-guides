@@ -61,13 +61,13 @@ The ship is mapped one deck at a time, so `maps/icebreaker/` on the tile CDN hol
 pyramids (`00_control_room` ... `15_bridge_roof`) rather than a single overhead; the Overview
 uses `06_infirmary`, the deck tarkov.dev itself opens on.
 
-That pyramid is the one **locally bundled** tile set: `tiles/icebreaker/06_infirmary/` holds the
+That pyramid is the one tile set we host ourselves (like every file here, it's served from the R2 asset CDN in production; `.vercelignore` keeps this folder out of Vercel deployments): `tiles/icebreaker/06_infirmary/` holds the
 full z0-z5 pyramid (1365 tiles, ~5.5MB) copied verbatim from
 `https://assets.tarkov.dev/maps/icebreaker/06_infirmary/{z}/{x}/{y}.png` (imagery by
 TarkovBOT.eu, per tarkov.dev's map metadata). Every other tile-backed map streams its tiles
 from the CDN because those are an optional Satellite View on top of a local Overview - but for
-Ice Breaker the tiles ARE the default Overview, and a default view shouldn't need the internet
-when every other map's ships with the site.
+Ice Breaker the tiles ARE the default Overview, and a default view shouldn't depend on someone
+else's server when every other map's is our own file.
 
 ## Terminal
 

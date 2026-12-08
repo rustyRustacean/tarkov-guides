@@ -1,0 +1,7 @@
+# Kept out of Vercel deployments: production loads these folders from the
+# R2 asset CDN through assetPath() (NEXT_PUBLIC_ASSET_CDN_URL, set for
+# Production and Preview), so every deployment carried about 72 MB nobody
+# requested. Local dev, tests and CI still use the files in public/.
+# A new file in either folder must be uploaded to R2, or it 404s in production.
+/public/maps
+/public/videos

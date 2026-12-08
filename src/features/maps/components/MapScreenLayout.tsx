@@ -39,7 +39,8 @@ interface Props {
  * `MapViewerLazy.tsx`'s own doc comment).
  *
  * `GameDataGate` wraps only `MapSidebar` here, not this whole layout:
- * `MapViewer`'s imagery is bundled locally (`public/maps/`) and every other
+ * `MapViewer`'s imagery is our own (`public/maps/`, served from the R2
+ * asset CDN in production) and every other
  * panel here (e.g. `TaskMarkersLayer`) already degrades to an empty/hidden
  * state on its own when `useTarkovGameData()` has no data. Only `MapSidebar`
  * renders "nothing here" copy that would otherwise be indistinguishable

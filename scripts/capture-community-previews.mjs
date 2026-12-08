@@ -7,7 +7,12 @@
 // src/features/resources/data/community-previews.json (size, capture date,
 // and whether the page is long enough for the scroll-on-hover preview).
 // Re-run it after a site redesigns, or each wipe. Needs network access and
-// Playwright's Chromium (already installed for the e2e tests).
+// Playwright's Chromium (already installed for the e2e tests). Afterwards,
+// upload the new JPEGs to the R2 asset CDN under the same names, then
+// deploy: the cards put the capture date in the CDN URL, so the 31 day
+// optimized image cache (images.minimumCacheTTL) shows the new screenshot.
+// A second capture on the same day keeps the same URL and the first
+// optimized copy, so redo a bad capture on a later day.
 //
 // A page counts as long enough to scroll when it's at least two screens
 // tall; shorter pages get a single-screen still. Tall pages are cut at four

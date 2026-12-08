@@ -58,7 +58,18 @@ Anything in `src/` gets the full type-aware strict treatment, tests included; th
 
 ## next.config.ts
 
-Intentionally empty (`{}`): no rewrites, image domains, or experimental flags needed yet. tarkov.dev's GraphQL API is called from a Route Handler, not here. **Future work:** a Maps feature or `next/image` item icons would be the first likely reason to touch this (`images.remotePatterns` for `assets.tarkov.dev`).
+Four jobs and one build guard, each with its reasons in a comment next to it. The guard throws when `VERCEL_ENV` is `production` or `preview` but `NEXT_PUBLIC_ASSET_CDN_URL` isn't set (not on `VERCEL` alone, which a local `vercel dev` also sets), since `.vercelignore` leaves maps and videos only on the R2 CDN there.
+
+- **Security headers** on every route (`/(.*)`): a Content Security Policy (inline scripts and styles allowed, since the App Router streams inline hydration scripts; every other directive lists only the origins the site really talks to), `nosniff`, `X-Frame-Options: DENY`, a referrer policy, a permissions policy and HSTS without `includeSubDomains`.
+- **Cache headers for `public/` asset folders** (`/maps/:path+`, `/videos/:path+`, `/images/:path+`): one day plus `must-revalidate`, not `immutable`, because these files keep their names when replaced. They only apply where `public/` serves the files itself (local runs); production loads them from R2. `:path+` needs at least one segment after the folder: the earlier `:path*` also matched the `/maps` page itself and cached its HTML for a day.
+- **Images:** `remotePatterns` lets the optimizer fetch only `/images/**` from the R2 asset CDN host (from `NEXT_PUBLIC_ASSET_CDN_URL`) with no query string, plus each community screenshot at exactly its current `?v=` version (read from `community-previews.json`), so made-up URLs can't spend image transformations; and `minimumCacheTTL` keeps optimized images for 31 days to save Vercel image transformations (see [Architecture](/docs/architecture), "Hosting and Vercel quotas").
+- **Redirect:** `/external-resources` goes permanently to `/resources#community` (issue #68).
+
+`src/test/next-config.test.ts` guards the image cache time, the allowed image URLs, the `:path+` sources and the build guard.
+
+## .vercelignore
+
+Keeps `public/maps` and `public/videos` out of Vercel deployments. Production loads them from the R2 CDN through `assetPath()`, so storing them with each deployment only used up Deployment Storage. It only affects Vercel; local dev, tests and CI read the files from `public/`.
 
 ## postcss.config.mjs
 
