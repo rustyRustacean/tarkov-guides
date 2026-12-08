@@ -50,6 +50,25 @@ export function writeStoredValue(key: string, raw: string): void {
   for (const listener of listeners) listener();
 }
 
+/** Removes every stored value whose key starts with `prefix`, and tells every reader. */
+export function removeStoredValuesWithPrefix(prefix: string): void {
+  for (const key of [...memory.keys()]) {
+    if (key.startsWith(prefix)) memory.delete(key);
+  }
+  try {
+    const storage = window.localStorage;
+    const matching: string[] = [];
+    for (let index = 0; index < storage.length; index += 1) {
+      const key = storage.key(index);
+      if (key?.startsWith(prefix)) matching.push(key);
+    }
+    for (const key of matching) storage.removeItem(key);
+  } catch {
+    // Storage blocked: only the in-memory copies existed.
+  }
+  for (const listener of listeners) listener();
+}
+
 /** The stored string under `key`, re-rendering when any tab saves a new one. */
 export function useStoredValue(key: string): string {
   return useSyncExternalStore(

@@ -30,6 +30,18 @@ describe("clearStoredProgress", () => {
     expect(window.localStorage.getItem(COMPANION_PROFILE_MAP_KEY)).toBeNull();
   });
 
+  it("removes the Flea Fee Calculator's saved Hideout Management levels, and nothing else", () => {
+    window.localStorage.setItem("tarkovguides.flea-fee-hideout-management.PVP", "10");
+    window.localStorage.setItem("tarkovguides.flea-fee-hideout-management.some-id.PVE", "51");
+    window.localStorage.setItem("tarkovguides.seasonal-modifier-picks.2", '["lucky"]');
+    clearAll.clearStoredProgress();
+    expect(window.localStorage.getItem("tarkovguides.flea-fee-hideout-management.PVP")).toBeNull();
+    expect(
+      window.localStorage.getItem("tarkovguides.flea-fee-hideout-management.some-id.PVE"),
+    ).toBeNull();
+    expect(window.localStorage.getItem("tarkovguides.seasonal-modifier-picks.2")).toBe('["lucky"]');
+  });
+
   it("also drops the persisted game-data cache from IndexedDB", async () => {
     const storage = queryCacheStorage.createIdbQueryCacheStorage();
     await storage.setItem(queryCacheStorage.QUERY_CACHE_KEY, "cached");

@@ -11,7 +11,7 @@ import {
 import { formatRoubles } from "@/shared/lib/format-roubles";
 import { useTarkovGameData } from "@/shared/lib/tarkov-api/use-tarkov-game-data";
 
-import { hideoutManagementKey, saveHideoutManagementLevel } from "../lib/flea-discount-storage";
+import { clearHideoutManagementLevels, hideoutManagementKey } from "../lib/flea-discount-storage";
 import { makeNormalizedItem } from "../test-fixtures";
 
 import { FleaFeeCalculator } from "./FleaFeeCalculator";
@@ -63,8 +63,6 @@ function pickItem(query: string, name: string): void {
   );
 }
 
-const MODES: readonly ProfileMode[] = ["PVP", "PVE", "PVP_SEASONAL"];
-
 /** Creates an active profile with a bucket for each of `modes`, Intelligence Center 3 built in `builtIn`. */
 function createProfile(modes: readonly ProfileMode[], builtIn: readonly ProfileMode[]): void {
   const [first, ...rest] = modes;
@@ -101,7 +99,7 @@ function listingFee(): HTMLElement {
 beforeEach(() => {
   useProgressTrackerStore.setState(initialProgressState, true);
   mockGameData([GPU, NOTE]);
-  for (const mode of MODES) saveHideoutManagementLevel(mode, 0);
+  clearHideoutManagementLevels();
   window.localStorage.clear();
 });
 
@@ -241,10 +239,28 @@ describe("FleaFeeCalculator fee discounts", () => {
 
     fireEvent.click(intelCheckbox());
     expect(intelCheckbox()).not.toBeChecked();
+    expect(intelCheckbox()).toHaveAccessibleDescription(
+      "Built in your PvP profile's hideout, changed here for this visit.",
+    );
     expect(listingFee()).toHaveTextContent(formatRoubles(calculateFleaTax(100_000, 300_000)));
 
     fireEvent.click(intelCheckbox());
     expect(intelCheckbox()).toBeChecked();
+    expect(intelCheckbox()).toHaveAccessibleDescription("Built in your PvP profile's hideout.");
+  });
+
+  it("uses the level set before making a profile until the profile sets its own", () => {
+    render(<FleaFeeCalculator />);
+    fireEvent.click(intelCheckbox());
+    fireEvent.change(screen.getByLabelText("Hideout Management level"), {
+      target: { value: "40" },
+    });
+
+    act(() => {
+      createProfile(["PVP"], ["PVP"]);
+    });
+
+    expect(screen.getByLabelText("Hideout Management level")).toHaveValue(40);
   });
 
   it("keeps an override to the profile it was made for", () => {
@@ -298,7 +314,7 @@ describe("FleaFeeCalculator fee discounts", () => {
     );
   });
 
-  it("adds Hideout Management to the discount and saves the level per mode", () => {
+  it("adds Hideout Management to the discount and saves the level per mode with no profile", () => {
     const { unmount } = render(<FleaFeeCalculator />);
     pickItem("gpu", "Graphics card");
     fireEvent.click(intelCheckbox());
@@ -317,7 +333,7 @@ describe("FleaFeeCalculator fee discounts", () => {
         "Includes your 45.3% discount (Intelligence Center level 3, Hideout Management level 51).",
       ),
     ).toBeInTheDocument();
-    expect(window.localStorage.getItem(hideoutManagementKey("PVP"))).toBe("51");
+    expect(window.localStorage.getItem(hideoutManagementKey(null, "PVP"))).toBe("51");
 
     unmount();
     render(<FleaFeeCalculator />);
@@ -327,6 +343,29 @@ describe("FleaFeeCalculator fee discounts", () => {
       useProgressTrackerStore.getState().switchMode("PVE");
     });
     expect(screen.getByLabelText("Hideout Management level")).toHaveValue(0);
+  });
+
+  it("saves the Hideout Management level per profile", () => {
+    createProfile(["PVP"], ["PVP"]);
+    const mainId = useProgressTrackerStore.getState().activeProfileId;
+    render(<FleaFeeCalculator />);
+    fireEvent.change(screen.getByLabelText("Hideout Management level"), {
+      target: { value: "51" },
+    });
+
+    act(() => {
+      createProfile(["PVP"], ["PVP"]);
+    });
+    expect(screen.getByLabelText("Hideout Management level")).toHaveValue(0);
+    fireEvent.change(screen.getByLabelText("Hideout Management level"), {
+      target: { value: "5" },
+    });
+
+    act(() => {
+      if (mainId) useProgressTrackerStore.getState().switchProfile(mainId);
+    });
+    expect(screen.getByLabelText("Hideout Management level")).toHaveValue(51);
+    expect(window.localStorage.getItem(hideoutManagementKey(mainId, "PVP"))).toBe("51");
   });
 
   it("compares the trader offer with the discounted proceeds", () => {

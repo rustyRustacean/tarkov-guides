@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { clearHideoutManagementLevels } from "@/features/resources/lib/flea-discount-storage";
 import { Button } from "@/shared/ui/button/Button";
 import {
   Dialog,
@@ -142,6 +143,7 @@ export function ProfileManagerDialog({ open, onOpenChange }: ProfileManagerDialo
                       size="sm"
                       onClick={() => {
                         deleteProfile(profile.id);
+                        clearHideoutManagementLevels(profile.id);
                         setConfirmingDeleteId(null);
                         if (editingId === profile.id) resetForm();
                       }}

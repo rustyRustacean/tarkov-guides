@@ -1,6 +1,7 @@
 "use client";
 
 import { COMPANION_PROFILE_MAP_KEY } from "@/features/companion/companion-config";
+import { clearHideoutManagementLevels } from "@/features/resources/lib/flea-discount-storage";
 import { clearIdbQueryCache } from "@/shared/lib/persistence/idb-query-cache-storage";
 
 import { STORAGE_KEY } from "./local-storage-adapter";
@@ -39,6 +40,9 @@ export function clearStoredProgress(): void {
       // Private mode or storage disabled: nothing was persisted to begin with.
     }
   }
+  // The Flea Fee Calculator's Hideout Management levels: a character's
+  // skill, saved per profile, so it goes with the profiles.
+  clearHideoutManagementLevels();
   // The cached tarkov.dev responses, in IndexedDB. Not progress, but stale
   // task/item data is the other half of "my tasks look wrong", and it costs
   // one refetch to drop. Fire and forget, so this stays synchronous.

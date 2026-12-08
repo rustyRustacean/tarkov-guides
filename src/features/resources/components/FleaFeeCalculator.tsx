@@ -69,7 +69,7 @@ function parseListPrice(value: string): number | null {
  * and mode, this visit only). It's worked out on every render rather than copied
  * into state once, so the progress store hydrating after the first render
  * still updates it. The Hideout Management level is saved in this browser
- * per mode, since the site tracks skills nowhere else.
+ * per profile and mode, since the site tracks skills nowhere else.
  */
 export function FleaFeeCalculator() {
   const { data, isPending } = useTarkovGameData();
@@ -95,7 +95,7 @@ export function FleaFeeCalculator() {
   // one profile never carries over to another profile's fee.
   const overrideKey = profileModeKey(activeProfileId ?? "", mode);
   const intelCenter3 = intelOverride[overrideKey] ?? profileHasIntel3;
-  const hideoutManagementLevel = useHideoutManagementLevel(mode);
+  const hideoutManagementLevel = useHideoutManagementLevel(activeProfileId, mode);
   const discount = fleaFeeDiscount({ intelCenter3, hideoutManagementLevel });
 
   const items = data?.items;
@@ -268,11 +268,11 @@ export function FleaFeeCalculator() {
               </label>
               <p id={intelHintId} className="text-muted-foreground pl-6 text-xs">
                 {progress ? (
-                  profileHasIntel3 ? (
-                    `Built in your ${modeLabel} profile's hideout.`
-                  ) : (
-                    `Not built in your ${modeLabel} profile's hideout yet.`
-                  )
+                  `${
+                    profileHasIntel3
+                      ? `Built in your ${modeLabel} profile's hideout`
+                      : `Not built in your ${modeLabel} profile's hideout yet`
+                  }${intelCenter3 === profileHasIntel3 ? "." : ", changed here for this visit."}`
                 ) : (
                   <>
                     Track your hideout in the{" "}
@@ -294,7 +294,7 @@ export function FleaFeeCalculator() {
               <QuantityStepper
                 value={hideoutManagementLevel}
                 onChange={(level) => {
-                  saveHideoutManagementLevel(mode, level);
+                  saveHideoutManagementLevel(activeProfileId, mode, level);
                 }}
                 min={0}
                 max={HIDEOUT_MANAGEMENT_MAX_LEVEL}
