@@ -38,6 +38,22 @@ function isFleaMarket(vendorNormalizedName: string): boolean {
 }
 
 /**
+ * The best (highest) non-flea trader sell offer, or `undefined` when no
+ * trader buys the item. The only part of `sellFor` the app reads, so the
+ * `/api/tarkov-data` route sends just this entry (`encodeTarkovDataForWire`).
+ */
+export function pickBestTraderSell(
+  sellFor: readonly RawSellForEntry[],
+): RawSellForEntry | undefined {
+  let bestSell: RawSellForEntry | undefined;
+  for (const entry of sellFor) {
+    if (isFleaMarket(entry.vendor.normalizedName) || entry.priceRUB <= 0) continue;
+    if (!bestSell || entry.priceRUB > bestSell.priceRUB) bestSell = entry;
+  }
+  return bestSell;
+}
+
+/**
  * Best (highest) price a trader pays you for the item ("trader sell") and
  * cheapest (lowest) price a trader charges to buy it from them ("trader
  * buy"). The flea market is also a vendor in `sellFor`/`buyFor`, excluded
@@ -50,11 +66,7 @@ function computeBestTraderPrices(
   bestSell: RawSellForEntry | undefined;
   bestBuy: RawBuyForEntry | undefined;
 } {
-  let bestSell: RawSellForEntry | undefined;
-  for (const entry of sellFor) {
-    if (isFleaMarket(entry.vendor.normalizedName) || entry.priceRUB <= 0) continue;
-    if (!bestSell || entry.priceRUB > bestSell.priceRUB) bestSell = entry;
-  }
+  const bestSell = pickBestTraderSell(sellFor);
   let bestBuy: RawBuyForEntry | undefined;
   for (const entry of buyFor) {
     if (isFleaMarket(entry.vendor.normalizedName) || entry.priceRUB <= 0) continue;

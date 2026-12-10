@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { fetchTarkovGameData, TARKOV_DATA_PROXY_PATH } from "./fetch-tarkov-data";
 
-import type { RawTarkovApiResponseData } from "./types";
+import type { RawTarkovApiResponseData, RawTask } from "./types";
 
 const minimalRawData: RawTarkovApiResponseData = {
   tasks: [],
@@ -48,6 +48,13 @@ describe("fetchTarkovGameData", () => {
     mockFetchResponse(minimalRawData);
     const result = await fetchTarkovGameData();
     expect(result).toEqual(minimalRawData);
+  });
+
+  it("expands mode tasks the proxy sent as a regular task's id", async () => {
+    const task = { id: "task-1", name: "Debut" } as unknown as RawTask;
+    mockFetchResponse({ ...minimalRawData, tasks: [task], tasksPve: ["task-1"] });
+    const result = await fetchTarkovGameData();
+    expect(result.tasksPve).toEqual([task]);
   });
 
   it("throws using the proxy's own JSON error message when present", async () => {

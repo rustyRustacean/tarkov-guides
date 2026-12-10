@@ -47,10 +47,8 @@ const EMPTY_CRAFTS: JsonApiCraftsData = [];
  * just this raw fetch. See `use-tarkov-game-data.ts`.
  *
  * **Server-only**: called exclusively by `src/app/api/tarkov-data/route.ts`,
- * never directly from client code. See that route's doc comment for why
- * (the combined payload is too large for Next's per-fetch Data Cache, so
- * the route's own `revalidate` config is what actually caches it, shared
- * across every visitor).
+ * never directly from client code. That route's doc comment explains how
+ * its response is cached (Vercel's CDN, shared across every visitor).
  *
  * Named distinctly from `fetchTarkovGameData` (`fetch-tarkov-data.ts`, the
  * client's own entry point, which calls this route rather than tarkov.dev
@@ -63,6 +61,24 @@ const EMPTY_CRAFTS: JsonApiCraftsData = [];
 export async function fetchTarkovDataUpstream(
   signal?: AbortSignal,
 ): Promise<RawTarkovApiResponseData> {
+  return (await fetchTarkovDataUpstreamWithStatus(signal)).data;
+}
+
+/** The joined dataset plus how many of the upstream resource fetches failed (0 means complete). */
+export interface UpstreamTarkovDataResult {
+  data: RawTarkovApiResponseData;
+  failedResources: number;
+}
+
+/**
+ * `fetchTarkovDataUpstream`, also reporting how many resources failed, so
+ * the route can cache a partial result for minutes instead of 12 hours.
+ *
+ * @param signal Forwarded to every resource fetch for cancellation.
+ */
+export async function fetchTarkovDataUpstreamWithStatus(
+  signal?: AbortSignal,
+): Promise<UpstreamTarkovDataResult> {
   const settled = await Promise.allSettled([
     fetchTranslatedJsonResource<JsonApiItemsData>("items", "regular", signal),
     fetchJsonApiResource<JsonApiItemsData>("items", "pve", signal),
@@ -138,5 +154,5 @@ export async function fetchTarkovDataUpstream(
     crafts: crafts.status === "fulfilled" ? crafts.value : EMPTY_CRAFTS,
   };
 
-  return joinJsonApiData(resources);
+  return { data: joinJsonApiData(resources), failedResources: rejections.length };
 }

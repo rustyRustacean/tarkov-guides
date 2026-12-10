@@ -1,4 +1,7 @@
+import { decodeTarkovDataFromWire } from "./wire-format";
+
 import type { RawTarkovApiResponseData } from "./types";
+import type { TarkovDataWire } from "./wire-format";
 
 /** Same-origin path to the tarkov.dev proxy Route Handler (`src/app/api/tarkov-data/route.ts`). */
 export const TARKOV_DATA_PROXY_PATH = "/api/tarkov-data";
@@ -6,9 +9,8 @@ export const TARKOV_DATA_PROXY_PATH = "/api/tarkov-data";
 /**
  * The client's sole entry point into tarkov.dev game data fetches the
  * already-unwrapped `RawTarkovApiResponseData` from this app's own
- * proxy rather than tarkov.dev directly. One upstream call per
- * revalidation window (12 hours).
- *
+ * proxy rather than tarkov.dev directly, and expands the proxy's compact
+ * body (`TarkovDataWire`, `wire-format.ts`) back into the full dataset.
  *
  * Mirrors `fetchTarkovDataUpstream`'s non-2xx-throws contract, but prefers
  * the proxy's own JSON error `message` when present (surfaces the real
@@ -37,5 +39,5 @@ export async function fetchTarkovGameData(signal?: AbortSignal): Promise<RawTark
     throw new Error(message);
   }
 
-  return (await response.json()) as RawTarkovApiResponseData;
+  return decodeTarkovDataFromWire((await response.json()) as TarkovDataWire);
 }
