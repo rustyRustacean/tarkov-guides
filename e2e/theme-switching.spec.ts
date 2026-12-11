@@ -18,7 +18,7 @@ test.describe("theme switching", () => {
 
     await expect(page.locator("html")).toHaveAttribute("data-theme", "inventory");
     // inventory's background (a repeating grid pattern) is set directly on
-    // <html>, not <body> - see [data-theme="inventory"] in globals.css.
+    // <html>, not <body>; see [data-theme="inventory"] in globals.css.
     const initialBgImage = await page
       .locator("html")
       .evaluate((el) => getComputedStyle(el).backgroundImage);
@@ -37,7 +37,7 @@ test.describe("theme switching", () => {
     expect(terminalBgImage).toBe("none");
     expect(terminalBg).toBe("rgb(5, 8, 5)"); // --bg for [data-theme="terminal"]
 
-    // Reload - the anti-FOUC blocking script should read localStorage and
+    // Reload: the anti-FOUC blocking script should read localStorage and
     // re-apply "terminal" before first paint, with no flash back to inventory.
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "terminal");
