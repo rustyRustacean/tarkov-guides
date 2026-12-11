@@ -14,6 +14,7 @@ import {
 import { FactionToggle } from "@/shared/ui/faction-toggle/FactionToggle";
 import { SegmentedControl } from "@/shared/ui/segmented-control/SegmentedControl";
 
+import { clearProfileStorage } from "../persistence/profile-storage";
 import { useProgressTrackerStore } from "../store";
 import { existingModesForProfile, PROFILE_MODE_LABELS, PROFILE_MODES } from "../types";
 
@@ -142,6 +143,7 @@ export function ProfileManagerDialog({ open, onOpenChange }: ProfileManagerDialo
                       size="sm"
                       onClick={() => {
                         deleteProfile(profile.id);
+                        clearProfileStorage(profile.id);
                         setConfirmingDeleteId(null);
                         if (editingId === profile.id) resetForm();
                       }}

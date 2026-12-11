@@ -67,4 +67,18 @@ describe("summarizeFleaSale", () => {
   it("treats a quantity below one as one", () => {
     expect(summarizeFleaSale(1000, 1000, 0)).toEqual(summarizeFleaSale(1000, 1000, 1));
   });
+
+  it("saves nothing without a discount", () => {
+    expect(summarizeFleaSale(10_000, 25_000, 3).feeSaved).toBe(0);
+  });
+
+  it("applies a discount to the fee and the net, and reports what it saved", () => {
+    const full = summarizeFleaSale(10_000, 25_000, 3);
+    const summary = summarizeFleaSale(10_000, 25_000, 3, 0.3);
+    expect(summary.fee).toBe(calculateFleaTax(10_000, 25_000, 3, 0.3));
+    expect(summary.net).toBe(calculateFleaNet(10_000, 25_000, 3, 0.3));
+    expect(summary.feeSaved).toBe(full.fee - summary.fee);
+    expect(summary.feeSaved).toBeGreaterThan(0);
+    expect(summary.feeShare).toBeCloseTo(summary.fee / 75_000);
+  });
 });

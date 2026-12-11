@@ -2,6 +2,9 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { readStoredValue, writeStoredValue } from "@/shared/lib/persistence/local-storage-value";
+
+import { profileStorageKey } from "../persistence/profile-storage";
 import { useProgressTrackerStore } from "../store";
 import { profileModeKey } from "../types";
 
@@ -106,6 +109,23 @@ describe("ProfileManagerDialog", () => {
 
     await user.click(screen.getByRole("button", { name: "Confirm" }));
     expect(useProgressTrackerStore.getState().profiles).toHaveLength(0);
+  });
+
+  it("deleting a profile removes its per-character browser data only", async () => {
+    const user = userEvent.setup();
+    const { createProfile } = useProgressTrackerStore.getState();
+    const id = createProfile({ name: "ToDelete", mode: "PVP", faction: "BEAR", face: null });
+    writeStoredValue(profileStorageKey(id, "PVP", "thing"), "51");
+    writeStoredValue(profileStorageKey(id, "PVE", "thing"), "20");
+    writeStoredValue(profileStorageKey("someone-else", "PVP", "thing"), "7");
+    renderOpen();
+
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
+
+    expect(readStoredValue(profileStorageKey(id, "PVP", "thing"))).toBe("");
+    expect(readStoredValue(profileStorageKey(id, "PVE", "thing"))).toBe("");
+    expect(readStoredValue(profileStorageKey("someone-else", "PVP", "thing"))).toBe("7");
   });
 
   it("clicking Cancel on the delete confirm keeps the profile", async () => {

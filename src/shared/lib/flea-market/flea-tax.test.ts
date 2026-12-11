@@ -4,13 +4,21 @@ import {
   BASE_PRICE_TAX_RATE,
   calculateFleaNet,
   calculateFleaTax,
+  fleaFeeDiscount,
+  HIDEOUT_MANAGEMENT_MAX_LEVEL,
+  INTEL_CENTER_FEE_DISCOUNT,
   LIST_PRICE_TAX_RATE,
   PRICE_RATIO_BASE,
   PRICE_RATIO_EXPONENT,
 } from "./flea-tax";
 
 /** Independently re-derives the documented formula, so a copy-paste bug can't hide behind a matching hardcoded expectation. */
-function referenceFleaTax(basePrice: number, listPrice: number, count: number): number {
+function referenceFleaTax(
+  basePrice: number,
+  listPrice: number,
+  count: number,
+  discount = 0,
+): number {
   const quantity = Math.max(1, count);
   let priceOffset = Math.log10(basePrice / listPrice);
   let priceRequirement = Math.log10(listPrice / basePrice);
@@ -19,10 +27,10 @@ function referenceFleaTax(basePrice: number, listPrice: number, count: number): 
   } else {
     priceOffset = Math.pow(priceOffset, PRICE_RATIO_EXPONENT);
   }
-  return Math.round(
+  const raw =
     basePrice * BASE_PRICE_TAX_RATE * Math.pow(PRICE_RATIO_BASE, priceOffset) * quantity +
-      listPrice * LIST_PRICE_TAX_RATE * Math.pow(PRICE_RATIO_BASE, priceRequirement) * quantity,
-  );
+    listPrice * LIST_PRICE_TAX_RATE * Math.pow(PRICE_RATIO_BASE, priceRequirement) * quantity;
+  return Math.round(raw * (1 - discount));
 }
 
 describe("calculateFleaTax", () => {
@@ -73,6 +81,52 @@ describe("calculateFleaTax", () => {
   it("scales roughly linearly with count", () => {
     expect(calculateFleaTax(1000, 1000, 5)).toBe(calculateFleaTax(1000, 1000, 1) * 5);
   });
+
+  it("applies no discount by default", () => {
+    expect(calculateFleaTax(1000, 2000, 3, 0)).toBe(calculateFleaTax(1000, 2000, 3));
+  });
+
+  it("takes the discount off the whole fee before rounding", () => {
+    expect(calculateFleaTax(1000, 1000, 1, 0.3)).toBe(70);
+    expect(calculateFleaTax(1000, 2000, 3, 0.453)).toBe(referenceFleaTax(1000, 2000, 3, 0.453));
+    expect(calculateFleaTax(1000, 2000, 3, 0.453)).toBe(294);
+  });
+
+  it("clamps the discount to 0..1", () => {
+    expect(calculateFleaTax(1000, 1000, 1, -0.5)).toBe(100);
+    expect(calculateFleaTax(1000, 1000, 1, 2)).toBe(0);
+    expect(calculateFleaTax(1000, 1000, 1, Number.NaN)).toBe(100);
+  });
+});
+
+describe("fleaFeeDiscount", () => {
+  it("is 0 without Intelligence Center level 3, whatever the skill level", () => {
+    expect(fleaFeeDiscount({ intelCenter3: false, hideoutManagementLevel: 0 })).toBe(0);
+    expect(fleaFeeDiscount({ intelCenter3: false, hideoutManagementLevel: 51 })).toBe(0);
+  });
+
+  it("is 30% with Intelligence Center level 3 and no skill", () => {
+    expect(fleaFeeDiscount({ intelCenter3: true, hideoutManagementLevel: 0 })).toBe(
+      INTEL_CENTER_FEE_DISCOUNT,
+    );
+  });
+
+  it("grows by 1% of itself per Hideout Management level, up to 45.3% at the max", () => {
+    expect(fleaFeeDiscount({ intelCenter3: true, hideoutManagementLevel: 10 })).toBeCloseTo(0.33);
+    expect(
+      fleaFeeDiscount({ intelCenter3: true, hideoutManagementLevel: HIDEOUT_MANAGEMENT_MAX_LEVEL }),
+    ).toBeCloseTo(0.453);
+  });
+
+  it("clamps and floors the skill level", () => {
+    const max = fleaFeeDiscount({ intelCenter3: true, hideoutManagementLevel: 51 });
+    expect(fleaFeeDiscount({ intelCenter3: true, hideoutManagementLevel: 99 })).toBe(max);
+    expect(fleaFeeDiscount({ intelCenter3: true, hideoutManagementLevel: -4 })).toBe(0.3);
+    expect(fleaFeeDiscount({ intelCenter3: true, hideoutManagementLevel: 10.9 })).toBe(
+      fleaFeeDiscount({ intelCenter3: true, hideoutManagementLevel: 10 }),
+    );
+    expect(fleaFeeDiscount({ intelCenter3: true, hideoutManagementLevel: Number.NaN })).toBe(0.3);
+  });
 });
 
 describe("calculateFleaNet", () => {
@@ -99,5 +153,10 @@ describe("calculateFleaNet", () => {
 
   it("treats a zero count as 1", () => {
     expect(calculateFleaNet(1000, 1000, 0)).toBe(calculateFleaNet(1000, 1000, 1));
+  });
+
+  it("subtracts the discounted fee when given a discount", () => {
+    expect(calculateFleaNet(1000, 1000, 1, 0.3)).toBe(930);
+    expect(calculateFleaNet(1000, 2000, 4, 0.4)).toBe(8000 - calculateFleaTax(1000, 2000, 4, 0.4));
   });
 });

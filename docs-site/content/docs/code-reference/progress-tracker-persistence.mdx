@@ -30,6 +30,14 @@ The single serializer plus the full runtime-validating deserializer.
 - `deserializeSnapshot(raw: unknown)` fully validates untrusted input (hand-edited localStorage, an arbitrary imported file, a corrupted linked-folder file) through a tower of type-guard helpers (`isRecord`, `isNumberRecord`, `isValidTaskProgress`, `isValidProfile`, and others). Any malformed piece anywhere returns `null` for the whole snapshot, so callers fall back to empty state rather than hydrate a half-valid store. Never throws; no external validation library, consistent with the project's hand-roll-what's-small precedent.
 - Two backfills run ahead of validation, for records saved before a field existed: `withPrestigeLevelBackfill` (missing `prestigeLevel` → `0`) and `withFactionBackfill` (missing per-bucket `faction`, from before the game-mode rework); the snapshot-level `activeMode` default uses the same pattern.
 
+## profile-storage.ts
+
+Per-character browser data that other features keep outside the snapshot (see Architecture, Persistence). `profileStorageKey(profileId, mode, name)` gives `tarkovguides.profile.<id>.<mode>.<name>`; `clearProfileStorage()` removes every profile's, `clearProfileStorage(id)` one profile's in every mode, `clearProfileStorage(id, mode)` one character's. Called from `ProfileManagerDialog` (delete), `use-backup-restore` (`wipeProgress` for the active character when it has a bucket), `restore-snapshot.ts` and `clear-all.ts`. Goes through `shared/lib/persistence/local-storage-value.ts`, so mounted readers update. The id is URI-encoded with dots escaped, and each prefix ends in a dot, so profile `main` matches neither `main2` nor `main.PVP`.
+
+## restore-snapshot.ts
+
+`restoreSnapshot(snapshot)` hydrates the store with a snapshot that replaces the profile list (a restored backup in `importBackup`, a linked folder's copy in `use-fsa-folder-link`), then calls `clearProfileStorage` for every profile the snapshot dropped. Not used for the first load on mount (the store starts empty) or when device-sync viewing ends (viewing only ever swapped the active bucket, never the profile list).
+
 ## local-storage-adapter.ts
 
 Tier 1. Key `tarkovguides.progress-tracker.v1`, a new namespace (never the legacy site's state key). `write` wraps `JSON.stringify`/`setItem` in try/catch: quota-exceeded/private-browsing failures warn and no-op rather than throw, since the debounced sync loop must never crash the app. `read` is `getItem` → parse → `deserializeSnapshot`, any failure → `null`.
