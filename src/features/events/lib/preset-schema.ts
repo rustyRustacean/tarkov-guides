@@ -1,4 +1,7 @@
 import { cleanText } from "./clean-text";
+// Public preset ids share the event code format (`public-presets.ts`); imported
+// from here directly to keep this module free of the share codec.
+import { isEventCode } from "./event-code";
 
 import type {
   CategoryTarget,
@@ -49,7 +52,8 @@ export const KIT_SLOT_KEYS: readonly KitSlotKey[] = [
 const STATS: ReadonlySet<string> = new Set<PresetStat>(["armorClass", "ammoPen", "ammoDamage"]);
 const ID_PATTERN = /^[A-Za-z0-9_-]{1,40}$/;
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+/** A plain object (not an array or `null`). */
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
@@ -146,12 +150,14 @@ export function parsePreset(value: unknown): Preset | null {
     rules.push(rule);
     if (rules.length >= PRESET_LIMITS.rules) break;
   }
-  return {
+  const preset: Preset = {
     id: value.id,
     name,
     description: cleanText(value.description, PRESET_LIMITS.description),
     rules,
   };
+  if (isEventCode(value.sourcePublicId)) preset.sourcePublicId = value.sourcePublicId;
+  return preset;
 }
 
 function parseStack(value: unknown): ItemStack | null {

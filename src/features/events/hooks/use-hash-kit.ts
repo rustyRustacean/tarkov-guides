@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { kitFromHash, kitHash, presetFromHash } from "../lib/kit-links";
 import { emptyKit } from "../lib/preset-schema";
+import { replaceAddress } from "../lib/share-codec";
 
 import type { Kit, Preset } from "../types";
 
@@ -52,7 +53,7 @@ export function useHashKit(withPreset: boolean): {
       timer.current = window.setTimeout(() => {
         void kitHash(next, preset ?? undefined).then((hash) => {
           const { pathname, search } = window.location;
-          window.history.replaceState(window.history.state, "", `${pathname}${search}${hash}`);
+          replaceAddress(`${pathname}${search}${hash}`);
         });
       }, HASH_WRITE_DELAY_MS);
     },

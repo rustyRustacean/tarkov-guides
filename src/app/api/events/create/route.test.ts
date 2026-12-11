@@ -3,9 +3,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { defaultSettings, emptyEventDocument } from "@/features/events/lib/defaults";
 import { isEditKey, isEventCode } from "@/features/events/lib/event-code";
+import { mergeRoomMetadata } from "@/test/liveblocks-metadata";
 
+import { hashSecretKey } from "../../lib/secrets";
 import { getLiveblocksServerClient } from "../../maps-session/lib/liveblocks-server";
-import { hashSecretKey } from "../lib/event-keys";
 
 import { POST } from "./route";
 
@@ -15,10 +16,14 @@ vi.mock("../../maps-session/lib/liveblocks-server", () => ({
 
 let ipCounter = 0;
 
-function makeRequest(body: unknown, ip = `10.0.0.${String(++ipCounter)}`): Request {
+function makeRequest(
+  body: unknown,
+  ip = `10.0.0.${String(++ipCounter)}`,
+  headers: Record<string, string> = {},
+): Request {
   return new Request("https://example.com/api/events/create", {
     method: "POST",
-    headers: { "x-forwarded-for": ip, "content-type": "application/json" },
+    headers: { "x-forwarded-for": ip, "content-type": "application/json", ...headers },
     body: JSON.stringify(body),
   });
 }
@@ -26,7 +31,9 @@ function makeRequest(body: unknown, ip = `10.0.0.${String(++ipCounter)}`): Reque
 function mockLiveblocks() {
   const root = { set: vi.fn() };
   const mock = {
-    createRoom: vi.fn().mockResolvedValue(undefined),
+    createRoom: vi.fn((_id: string, options: { metadata: Record<string, string> }) =>
+      mergeRoomMetadata({}, options.metadata),
+    ),
     deleteRoom: vi.fn().mockResolvedValue(undefined),
     mutateStorage: vi.fn((_id: string, callback: (ctx: { root: typeof root }) => void) => {
       callback({ root });
@@ -109,5 +116,19 @@ describe("POST /api/events/create", () => {
     const statuses: number[] = [];
     for (let i = 0; i < 6; i++) statuses.push((await POST(makeRequest(body, "9.9.9.9"))).status);
     expect(statuses).toEqual([200, 200, 200, 200, 200, 429]);
+  });
+
+  it("refuses cross-site and non-JSON requests without touching Liveblocks", async () => {
+    const { mock } = mockLiveblocks();
+    const body = { document: emptyEventDocument(defaultSettings("Cross-site")) };
+    for (const headers of [
+      { "sec-fetch-site": "cross-site" },
+      { "sec-fetch-site": "same-site" },
+      { "content-type": "text/plain" },
+    ]) {
+      const response = await POST(makeRequest(body, undefined, headers));
+      expect(response.status, JSON.stringify(headers)).toBe(403);
+    }
+    expect(mock.createRoom).not.toHaveBeenCalled();
   });
 });

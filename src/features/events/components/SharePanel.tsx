@@ -1,11 +1,10 @@
 "use client";
 
-import { Copy, Download, Eye, MonitorPlay, Pencil, Trash2 } from "lucide-react";
+import { Download, Eye, MonitorPlay, Pencil, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 
 import { PROFILE_MODE_LABELS } from "@/features/progress-tracker/types";
-import { copyToClipboard } from "@/shared/lib/clipboard";
 import { Button } from "@/shared/ui/button/Button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/ui/card/Card";
 import {
@@ -23,24 +22,12 @@ import { eventJson, exportFileStem, leaderboardCsv, raidLogCsv } from "../lib/ex
 import { forgetEvent } from "../lib/my-events-storage";
 import { hasSeparateBoards } from "../lib/scoring";
 
+import { CopyLinkField, useOrigin } from "./CopyLinkField";
 import { INPUT_CLASS, LABEL_CLASS } from "./event-ui";
 import { NumberField } from "./NumberField";
 
 import type { EventDocument } from "../types";
 import type { LucideIcon } from "lucide-react";
-
-function subscribeNever(): () => void {
-  return () => undefined;
-}
-
-/** The page's origin once mounted ("" during SSR), for showing and copying full links. */
-function useOrigin(): string {
-  return useSyncExternalStore(
-    subscribeNever,
-    () => window.location.origin,
-    () => "",
-  );
-}
 
 function downloadText(fileName: string, mime: string, text: string): void {
   const url = URL.createObjectURL(new Blob([text], { type: mime }));
@@ -72,30 +59,7 @@ function LinkRow({
       </div>
       <p className="text-muted-foreground text-sm">{description}</p>
       {warning && <p className="text-status-amber text-sm">{warning}</p>}
-      <div className="flex gap-2">
-        <input
-          readOnly
-          aria-label={`${title} URL`}
-          className={`${INPUT_CLASS} font-mono text-xs`}
-          value={url}
-          onFocus={(event) => {
-            event.target.select();
-          }}
-        />
-        <Button
-          variant="outline"
-          onClick={() => {
-            void copyToClipboard(url).then((ok) => {
-              toast({
-                message: ok ? `${title} copied` : "Couldn't copy. Select the link and copy it.",
-              });
-            });
-          }}
-        >
-          <Copy className="size-4" aria-hidden="true" />
-          Copy
-        </Button>
-      </div>
+      <CopyLinkField label={title} url={url} />
     </div>
   );
 }

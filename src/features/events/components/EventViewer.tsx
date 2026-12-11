@@ -2,26 +2,12 @@
 
 import { RefreshCw } from "lucide-react";
 
-import { TransitionLink } from "@/shared/ui/transition-link/TransitionLink";
-
 import { useEventSnapshot, EventSnapshotError } from "../hooks/use-event-snapshot";
 import { useNow } from "../hooks/use-now";
 
 import { formatAgo } from "./event-ui";
+import { EventUnavailable } from "./EventUnavailable";
 import { EventWorkspace } from "./EventWorkspace";
-
-/** Shown in place of an event that's missing, deleted, or unreachable. */
-export function EventUnavailable({ title, body }: { title: string; body: string }) {
-  return (
-    <div className="flex max-w-xl flex-col gap-3">
-      <h1 className="font-display text-3xl font-bold">{title}</h1>
-      <p className="text-muted-foreground">{body}</p>
-      <TransitionLink href="/resources/events" className="text-primary text-sm underline">
-        Back to events
-      </TransitionLink>
-    </div>
-  );
-}
 
 /** The view-only scoreboard: the polled snapshot, rendered read-only. */
 export function EventViewer({ code }: { code: string }) {

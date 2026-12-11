@@ -33,7 +33,9 @@ describe("EventPage", () => {
     window.history.replaceState(null, "", `/resources/events/${CODE}#edit=${KEY}`);
     render(<EventPage code={CODE} viewOnly={false} />);
     expect(await screen.findByText(`editor with ${KEY}`)).toBeInTheDocument();
-    expect(window.location.hash).toBe("");
+    await vi.waitFor(() => {
+      expect(window.location.hash).toBe("");
+    });
     expect(window.localStorage.getItem("tarkovguides.events.mine.v1")).toContain(KEY);
   });
 
