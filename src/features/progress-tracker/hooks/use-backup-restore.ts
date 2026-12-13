@@ -4,8 +4,11 @@ import { toast } from "@/shared/ui/toast/toast-store";
 
 import { clearStoredProgress } from "../persistence/clear-all";
 import { manualJsonAdapter } from "../persistence/manual-json-adapter";
+import { clearProfileStorage } from "../persistence/profile-storage";
+import { restoreSnapshot } from "../persistence/restore-snapshot";
 import { serializeSnapshot } from "../persistence/serialize";
 import { useProgressTrackerStore } from "../store";
+import { profileModeKey } from "../types";
 
 export interface UseBackupRestoreResult {
   exportBackup: () => void;
@@ -42,12 +45,18 @@ export function useBackupRestore(): UseBackupRestoreResult {
     // `manual-json-adapter.ts`), so this stays a silent no-op rather than
     // risk a false "Restore failed" toast on every mere cancel.
     if (!snapshot) return;
-    hydrate(snapshot);
+    restoreSnapshot(snapshot);
     toast({ message: "Backup restored" });
   }
 
   function wipeProgress(): void {
+    const { activeProfileId, activeMode, progressByProfile } = useProgressTrackerStore.getState();
+    const wipesACharacter =
+      activeProfileId !== null &&
+      progressByProfile[profileModeKey(activeProfileId, activeMode)] !== undefined;
     wipeActiveProgress();
+    // A wiped character starts over, skills included.
+    if (wipesACharacter) clearProfileStorage(activeProfileId, activeMode);
     toast({ message: "Progress wiped" });
   }
 

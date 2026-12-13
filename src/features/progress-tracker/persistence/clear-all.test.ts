@@ -30,6 +30,21 @@ describe("clearStoredProgress", () => {
     expect(window.localStorage.getItem(COMPANION_PROFILE_MAP_KEY)).toBeNull();
   });
 
+  it("removes every profile's per-character browser data, and nothing else", () => {
+    window.localStorage.setItem(
+      "tarkovguides.profile.some-id.PVE.flea-fee-hideout-management",
+      "51",
+    );
+    window.localStorage.setItem("tarkovguides.profile.other-id.PVP.thing", "1");
+    window.localStorage.setItem("tarkovguides.seasonal-modifier-picks.2", '["lucky"]');
+    clearAll.clearStoredProgress();
+    expect(
+      window.localStorage.getItem("tarkovguides.profile.some-id.PVE.flea-fee-hideout-management"),
+    ).toBeNull();
+    expect(window.localStorage.getItem("tarkovguides.profile.other-id.PVP.thing")).toBeNull();
+    expect(window.localStorage.getItem("tarkovguides.seasonal-modifier-picks.2")).toBe('["lucky"]');
+  });
+
   it("also drops the persisted game-data cache from IndexedDB", async () => {
     const storage = queryCacheStorage.createIdbQueryCacheStorage();
     await storage.setItem(queryCacheStorage.QUERY_CACHE_KEY, "cached");

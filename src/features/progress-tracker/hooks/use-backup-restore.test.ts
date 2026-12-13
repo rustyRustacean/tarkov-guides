@@ -1,9 +1,11 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { readStoredValue, writeStoredValue } from "@/shared/lib/persistence/local-storage-value";
 import { useToastStore } from "@/shared/ui/toast/toast-store";
 
 import { manualJsonAdapter } from "../persistence/manual-json-adapter";
+import { clearProfileStorage, profileStorageKey } from "../persistence/profile-storage";
 import { useProgressTrackerStore } from "../store";
 
 import { useBackupRestore } from "./use-backup-restore";
@@ -28,6 +30,8 @@ function makeSnapshot(overrides: Partial<ProgressTrackerSnapshot> = {}): Progres
 beforeEach(() => {
   useProgressTrackerStore.setState(initialState, true);
   useToastStore.setState({ toast: null });
+  clearProfileStorage();
+  window.localStorage.clear();
 });
 
 afterEach(() => {
@@ -97,5 +101,56 @@ describe("useBackupRestore", () => {
       {},
     );
     expect(useToastStore.getState().toast?.message).toBe("Progress wiped");
+  });
+
+  it("wipeProgress removes that character's per-profile browser data only", () => {
+    const profileId = useProgressTrackerStore
+      .getState()
+      .createProfile({ name: "PMC", mode: "PVP", faction: "BEAR", face: null });
+    writeStoredValue(profileStorageKey(profileId, "PVP", "thing"), "1");
+    writeStoredValue(profileStorageKey(profileId, "PVE", "thing"), "1");
+
+    const { result } = renderHook(() => useBackupRestore());
+    act(() => {
+      result.current.wipeProgress();
+    });
+
+    expect(readStoredValue(profileStorageKey(profileId, "PVP", "thing"))).toBe("");
+    expect(readStoredValue(profileStorageKey(profileId, "PVE", "thing"))).toBe("1");
+  });
+
+  it("wipeProgress leaves browser data alone when the active mode has no character", () => {
+    const profileId = useProgressTrackerStore
+      .getState()
+      .createProfile({ name: "PMC", mode: "PVP", faction: "BEAR", face: null });
+    useProgressTrackerStore.getState().switchMode("PVE");
+    writeStoredValue(profileStorageKey(profileId, "PVE", "thing"), "1");
+
+    const { result } = renderHook(() => useBackupRestore());
+    act(() => {
+      result.current.wipeProgress();
+    });
+
+    expect(readStoredValue(profileStorageKey(profileId, "PVE", "thing"))).toBe("1");
+  });
+
+  it("importBackup removes browser data of profiles the backup doesn't have", async () => {
+    const droppedId = useProgressTrackerStore
+      .getState()
+      .createProfile({ name: "Gone", mode: "PVP", faction: "BEAR", face: null });
+    useProgressTrackerStore.setState((state) => ({
+      profiles: [...state.profiles, { id: "p1", name: "Kept", face: null }],
+    }));
+    writeStoredValue(profileStorageKey(droppedId, "PVP", "thing"), "1");
+    writeStoredValue(profileStorageKey("p1", "PVP", "thing"), "1");
+    vi.spyOn(manualJsonAdapter, "read").mockResolvedValue(makeSnapshot());
+
+    const { result } = renderHook(() => useBackupRestore());
+    await act(async () => {
+      await result.current.importBackup();
+    });
+
+    expect(readStoredValue(profileStorageKey(droppedId, "PVP", "thing"))).toBe("");
+    expect(readStoredValue(profileStorageKey("p1", "PVP", "thing"))).toBe("1");
   });
 });

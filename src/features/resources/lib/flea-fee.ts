@@ -43,21 +43,25 @@ export interface FleaSaleSummary {
   gross: number;
   /** `fee / gross`, 0 when nothing is being sold. */
   feeShare: number;
+  /** How much less the fee is than with no discount, 0 when there's none. */
+  feeSaved: number;
 }
 
 /**
  * The fee and proceeds for listing `quantity` of an item at `listPrice`
- * each. Uses the shared fee formula, so like it this ignores the Intel
- * Center and Hideout Management discounts.
+ * each, with the player's `discount` (from `fleaFeeDiscount`) taken off
+ * the fee. Uses the shared fee formula.
  */
 export function summarizeFleaSale(
   basePrice: number,
   listPrice: number,
   quantity: number,
+  discount = 0,
 ): FleaSaleSummary {
   const count = Math.max(1, Math.floor(quantity));
-  const fee = calculateFleaTax(basePrice, listPrice, count);
-  const net = calculateFleaNet(basePrice, listPrice, count);
+  const fee = calculateFleaTax(basePrice, listPrice, count, discount);
+  const net = calculateFleaNet(basePrice, listPrice, count, discount);
   const gross = listPrice * count;
-  return { fee, net, gross, feeShare: gross > 0 ? fee / gross : 0 };
+  const feeSaved = discount > 0 ? calculateFleaTax(basePrice, listPrice, count) - fee : 0;
+  return { fee, net, gross, feeShare: gross > 0 ? fee / gross : 0, feeSaved };
 }
