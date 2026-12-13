@@ -38,7 +38,7 @@ Small tools, charts and tips that don't earn a top-level page live under `featur
 
 ## The data pipeline
 
-Everything game-related on the site comes from tarkov.dev's JSON API (`json.tarkov.dev`): one request per resource and game mode, plus an English translation dictionary for each translatable one. The server fetches them in the `/api/tarkov-data` route, cached there with `revalidate`, and joins them into one dataset (`joinJsonApiData`), so the browser only ever calls that route.
+Everything game-related on the site comes from tarkov.dev's JSON API (`json.tarkov.dev`): one request per resource and game mode, plus an English translation dictionary for each translatable one. The server fetches them in the `/api/tarkov-data` route and joins them into one dataset (`joinJsonApiData`), so the browser only ever calls that route. Vercel's CDN caches the route's response for 12 hours (`CDN-Cache-Control`); it is deliberately not an ISR route (see [Tech stack](/docs/tech-stack), "Server-side caching"). The response is streamed and sent in a compact form (`wire-format.ts`: PvE and Seasonal tasks identical to the regular task are sent as just the id, and each item keeps only its best trader sell offer), which the client expands back in `fetchTarkovGameData`.
 
 Flow: fetch and translate each resource, join them, then normalize (merge each mode's item prices, trader prices, dedupe task requirements), then merge with the previous cached result for per-section partial-outage protection, then `useTarkovGameData()` (React Query, one hour stale time, three retries), then persist to IndexedDB via `PersistQueryClientProvider` (24 hour max age). Consumers read through selectors, never the fetch directly.
 

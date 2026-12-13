@@ -32,13 +32,19 @@ All wire types (`Raw*`) and normalized types, hand-written; nullability mirrors 
 
 ## tarkov-api/fetch-tarkov-data.ts
 
-The one network call: POSTs the query, returns `envelope.data`. Error contract (ported from `refreshData.js` minus its DOM/toast side effects): non-2xx HTTP throws with the status; GraphQL `errors` alongside `data` gets a dev-only warning and continues with partial data (tarkov.dev has documented partial-translation outages); `data` missing entirely throws. The "both tasks and items empty" safety net needs the merged result, so it lives in `use-tarkov-game-data.ts` instead. Uses the `...(signal ? { signal } : {})` conditional spread for `exactOptionalPropertyTypes`.
+The client's one network call for game data: GETs this app's `/api/tarkov-data` proxy (never tarkov.dev directly) and expands its compact body with `decodeTarkovDataFromWire`. A non-2xx response throws, with the proxy's own JSON `message` when it has one. The "both tasks and items empty" safety net needs the merged result, so it lives in `use-tarkov-game-data.ts` instead. Uses the `...(signal ? { signal } : {})` conditional spread for `exactOptionalPropertyTypes`.
 
-`fetch-tarkov-data.test.ts` covers every branch: request shape, success, partial-errors-continue, missing-data throws, non-2xx throws, AbortSignal forwarding.
+`fetch-tarkov-data.test.ts` covers the request path, success, non-2xx errors with and without a `message`, and AbortSignal forwarding.
+
+## tarkov-api/wire-format.ts
+
+The compact `/api/tarkov-data` body (`TarkovDataWire`). `encodeTarkovDataForWire` (server, in the route) sends each PvE or Seasonal task that is identical to the regular task with the same id as just that id, and cuts each item's `sellFor` to its best non-flea offer (`pickBestTraderSell` from `normalize-item.ts`, the only entry the app reads). `decodeTarkovDataFromWire` (client, in `fetchTarkovGameData`) swaps the ids back for the regular tasks, keeping each list's order, and drops an id that matches no regular task. A body with full task objects (the e2e mock, an older cached response) passes through unchanged. On 2026-12-10 this took the payload from 11.06 MB to 7.10 MB.
+
+`wire-format.test.ts` covers the id references, the `sellFor` cut, a JSON round trip back to the original data, an unknown id, and a full-object body.
 
 ## tarkov-api/normalize-item.ts
 
-Raw item to `NormalizedItem`, ported from `refreshData.js`'s `slimItems`, split into testable pieces: `buildPveIndex` (id-keyed `Map` of PvE prices, scratch state only, never persisted, see [indexes.ts](#tarkov-apiindexests)); `computeBestTraderPrices` (best sell is highest non-flea `sellFor`, best buy is lowest non-flea `buyFor`, flea itself excluded since `avg24hPrice`/`lastLowPrice` already cover it); `buildBuyOffers` (the full non-flea offer list with defaults); `normalizeItem` (assembles the flat shape, `width`/`height` default `0 → 1` so a zero-size item can't break grid math). Tests cover PvE index keying/merge, flea/zero-price exclusion, offer defaults, and width/height defaulting.
+Raw item to `NormalizedItem`, ported from `refreshData.js`'s `slimItems`, split into testable pieces: `buildPveIndex` (id-keyed `Map` of PvE prices, scratch state only, never persisted, see [indexes.ts](#tarkov-apiindexests)); `pickBestTraderSell` (exported: the highest non-flea `sellFor` offer, also used by `wire-format.ts` to trim `sellFor` on the server) and `computeBestTraderPrices` (best sell from `pickBestTraderSell`, best buy is lowest non-flea `buyFor`, flea itself excluded since `avg24hPrice`/`lastLowPrice` already cover it); `buildBuyOffers` (the full non-flea offer list with defaults); `normalizeItem` (assembles the flat shape, `width`/`height` default `0 → 1` so a zero-size item can't break grid math). Tests cover PvE index keying/merge, flea/zero-price exclusion, offer defaults, and width/height defaulting.
 
 ## tarkov-api/normalize-task.ts
 

@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { fetchTarkovDataUpstream } from "./fetch-tarkov-data-upstream";
+import {
+  fetchTarkovDataUpstream,
+  fetchTarkovDataUpstreamWithStatus,
+} from "./fetch-tarkov-data-upstream";
 
 const EMPTY_ENVELOPES: Record<string, unknown> = {
   "https://json.tarkov.dev/regular/items": { data: { items: {} }, translations: [] },
@@ -136,6 +139,19 @@ describe("fetchTarkovDataUpstream", () => {
     const result = await fetchTarkovDataUpstream();
     expect(result.barters).toEqual([]);
     expect(result.tasks).toEqual([]);
+  });
+
+  it("reports how many resources failed, so the route can cache a partial result briefly", async () => {
+    vi.stubEnv("NODE_ENV", "test");
+    mockFetch({ "https://json.tarkov.dev/regular/barters": { status: 500 } });
+    await expect(fetchTarkovDataUpstreamWithStatus()).resolves.toMatchObject({
+      failedResources: 1,
+    });
+
+    mockFetch({});
+    await expect(fetchTarkovDataUpstreamWithStatus()).resolves.toMatchObject({
+      failedResources: 0,
+    });
   });
 
   it("falls back to untranslated data when only the translation dictionary fetch fails", async () => {
