@@ -1,14 +1,22 @@
 import { expect, test } from "@playwright/test";
 
-import { createProfile, mockTarkovApi } from "./helpers/progress-tracker";
+import {
+  createProfile,
+  deckTaskRow,
+  mockTarkovApi,
+  profileSwitcher,
+} from "./helpers/progress-tracker";
+
+const ALPHA = "Secure the Alpha Widget";
 
 test.describe("Progress Tracker golden path", () => {
   test("create profile, complete a task, mark a custom item's stash count, reload, and confirm it all persisted", async ({
     page,
   }) => {
-    // TODO: the Items tab is only temporarily WIP-disabled (see ProgressTrackerPage.tsx) -
-    // remove this skip once that flag comes off; the test body below still exercises the
-    // real flow and should keep working unmodified.
+    // TODO: the Items tab is only temporarily WIP-disabled (see ProgressTrackerPage.tsx).
+    // Remove this skip once that flag comes off. The quest steps were moved to the Command
+    // Deck on 2026-11-28 (same pattern as the live profile-isolation spec); the Items steps
+    // haven't run since the tab was disabled, so expect to update them too.
     test.skip(true, "Items tab is WIP-disabled");
 
     const consoleErrors: string[] = [];
@@ -23,22 +31,18 @@ test.describe("Progress Tracker golden path", () => {
     await page.goto("/progress-tracker");
 
     await createProfile(page, "GoldenProfile");
-    await expect(page.getByRole("button", { name: "GoldenProfile", exact: true })).toBeVisible();
 
-    // QuestBoard defaults to the Tree view; switch to List so the
-    // `getByRole("listitem")` queries below have something to match.
-    await page.getByRole("tab", { name: "List" }).click();
-
-    // Complete a task.
-    const questCard = page.getByRole("listitem").filter({ hasText: "Secure the Alpha Widget" });
-    await questCard.getByRole("button", { name: "Start" }).click();
-    await expect(questCard.getByText("In Progress")).toBeVisible();
-    await questCard.getByRole("button", { name: "Complete" }).click();
-    await expect(questCard.getByText("Done", { exact: true })).toBeVisible();
+    // Complete a task from the Command Deck (the Quests tab's default view).
+    const alphaRow = deckTaskRow(page, ALPHA);
+    await alphaRow.click();
+    await page.getByRole("button", { name: "Start task", exact: true }).click();
+    await expect(alphaRow.getByText("In Progress", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Complete", exact: true }).click();
+    await expect(alphaRow.getByText("Done", { exact: true })).toBeVisible();
 
     // Mark an item's stash count via a custom item (a completed task's own
-    // item requirements stop being tracked once it's no longer `inprog` -
-    // see `getTrackedItems` - so this exercises the general stash-editing
+    // item requirements stop being tracked once it's no longer `inprog`,
+    // see `getTrackedItems`, so this exercises the general stash-editing
     // path rather than depending on the just-completed task's item).
     await page.getByRole("tab", { name: "Items" }).click();
     await page.getByRole("button", { name: "Add Custom Item" }).click();
@@ -57,7 +61,7 @@ test.describe("Progress Tracker golden path", () => {
     // row (the stash input's "Have {name}" label, plus the pending
     // decrease/increase buttons' "Decrease/Increase Have {name}" labels),
     // a Playwright strict-mode violation. Scoping to the spinbutton role
-    // isolates the `<input type="number">` uniquely - the buttons have
+    // isolates the `<input type="number">` uniquely, since the buttons have
     // role "button".
     await itemRow.getByRole("spinbutton", { name: "Have" }).fill("1");
     await expect(itemRow.getByText(/Remaining 0/)).toBeVisible();
@@ -65,13 +69,9 @@ test.describe("Progress Tracker golden path", () => {
     // Reload and confirm every piece of state above survived.
     await page.reload();
 
-    await expect(page.getByRole("button", { name: "GoldenProfile", exact: true })).toBeVisible();
-    // The Tabs default resets to Tree on remount, so switch back to List.
-    await page.getByRole("tab", { name: "List" }).click();
-    const questCardAfterReload = page
-      .getByRole("listitem")
-      .filter({ hasText: "Secure the Alpha Widget" });
-    await expect(questCardAfterReload.getByText("Done", { exact: true })).toBeVisible();
+    await expect(profileSwitcher(page, "GoldenProfile")).toBeVisible();
+    // The Quests tab opens on the Command Deck again after a reload.
+    await expect(deckTaskRow(page, ALPHA).getByText("Done", { exact: true })).toBeVisible();
 
     await page.getByRole("tab", { name: "Items" }).click();
     const itemRowAfterReload = page.getByRole("listitem").filter({ hasText: "Alpha Widget" });

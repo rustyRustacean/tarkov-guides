@@ -63,14 +63,14 @@ function taskFixture(id: string, name: string, itemId: string, itemName: string)
 }
 
 /**
- * A minimal, deterministic tarkov.dev dataset for e2e specs - two
+ * A minimal, deterministic tarkov.dev dataset for e2e specs: two
  * independent tasks (no prerequisites, no trader-loyalty gates, so both are
  * immediately available to a fresh level-1 profile), each requiring one
  * item. Kept intentionally small: e2e specs test the app's own behavior
  * (persistence, undo, profile isolation), not tarkov.dev's live data, so a
  * real network dependency here would only add flakiness without adding
- * coverage - unlike the manual Playwright verification passes done during
- * development, which deliberately exercise the real live API.
+ * coverage. The manual Playwright verification passes done during
+ * development are different: they deliberately exercise the real live API.
  */
 const TASKS = [
   taskFixture("task-alpha", "Secure the Alpha Widget", "item-alpha", "Alpha Widget"),
@@ -79,7 +79,7 @@ const TASKS = [
 
 export const MOCK_TARKOV_DATA: RawTarkovApiResponseData = {
   tasks: TASKS,
-  // Mirrors `tasks` - no e2e spec exercises PvE mode specifically, but
+  // Mirrors `tasks`. No e2e spec exercises PvE mode specifically, but
   // keeping both modes populated avoids an empty-task-list surprise if a
   // spec ever visits the app in PvE mode.
   tasksPve: TASKS,

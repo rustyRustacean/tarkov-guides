@@ -16,7 +16,7 @@ test.describe("PvP Guide golden path", () => {
     // Quick Start is the default tab.
     await expect(page.getByText("Quick Start: The Essentials")).toBeVisible();
 
-    // Switch to Full Guide - a flat, title-only list (no tier grouping) - and open the first chapter.
+    // Switch to Full Guide (a flat, title-only list, no tier grouping) and open the first chapter.
     await page.getByRole("tab", { name: "Full Guide" }).click();
     await page
       .getByRole("link", { name: /Understanding Tarkov Movement/ })
