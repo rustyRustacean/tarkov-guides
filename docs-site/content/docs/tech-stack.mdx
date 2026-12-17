@@ -16,9 +16,9 @@ A few principles explain most of the choices below, and guide new ones:
 
 ### Next.js 16 (App Router) and React 19
 
-`tarkov-tips` already used Next.js, so its patterns (routing, an MDX pipeline) port over directly. App Router gives file-based routing, server components, and built-in image/font optimization, a good fit for a site mixing content pages with interactive client features. A plain Vite SPA was passed over because SEO matters for a public guide site found via search; Remix and Astro were passed over because the source material's existing Next.js patterns were directly reusable.
+`tarkov-tips` already used Next.js, so its patterns (routing, an MDX pipeline) port over directly. App Router gives file-based routing, server components, and built-in font optimization, a good fit for a site mixing content pages with interactive client features. A plain Vite SPA was passed over because SEO matters for a public guide site found via search; Remix and Astro were passed over because the source material's existing Next.js patterns were directly reusable.
 
-Powers the entire site shell: routing, SSR/SEO for content pages, and font/image optimization. This Next.js version has real breaking changes versus common conventions, so non-trivial App Router work should check the installed docs first. React 19 also deprecates `FormEvent` in favor of `SubmitEvent<T>`. The one Route Handler in the app, `/api/tarkov-data`, proxies the upstream game-data API behind Vercel's CDN cache so upstream load is capped at a fixed constant regardless of visitor count, rather than scaling with it.
+Powers the entire site shell: routing, SSR/SEO for content pages, and font optimization (its image optimizer is off, see Images in Architecture). This Next.js version has real breaking changes versus common conventions, so non-trivial App Router work should check the installed docs first. React 19 also deprecates `FormEvent` in favor of `SubmitEvent<T>`. The one Route Handler in the app, `/api/tarkov-data`, proxies the upstream game-data API behind Vercel's CDN cache so upstream load is capped at a fixed constant regardless of visitor count, rather than scaling with it.
 
 ### TypeScript, `strict` plus `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`
 
@@ -88,7 +88,7 @@ Several font instances are centralized in one file, since `next/font` requires s
 
 The Seasonal Modifier Planner's "Download PNG" draws its image with the browser's Canvas API instead of a DOM-snapshot library (`html-to-image`, `modern-screenshot`, `html2canvas`). A snapshot library would save some drawing code, but it adds a dependency, has to inline every font and image (a common source of blank or missing icons), and its output changes with the viewer's theme, screen width and browser. Drawing by hand gives one fixed, share-friendly layout in every theme.
 
-The code is split so most of it is testable without a canvas, which jsdom lacks: `layoutPlanImage` turns a plan into positioned draw steps using only a text-measuring function, `drawPlanImage` plays them onto any 2D context (tests pass a recording fake), and `render-plan-image.ts` is the thin browser layer, checked in a real browser. Icons are loaded through `next/image`'s `getImageProps`, so they come from the same-origin `/_next/image` optimizer the page's cards already use: the canvas is never tainted, and the asset CDN needs no CORS setup.
+The code is split so most of it is testable without a canvas, which jsdom lacks: `layoutPlanImage` turns a plan into positioned draw steps using only a text-measuring function, `drawPlanImage` plays them onto any 2D context (tests pass a recording fake), and `render-plan-image.ts` is the thin browser layer, checked in a real browser. Icons are loaded from the site's own `/images/seasonal-modifiers/` files, the same URLs the page's cards use, and never through `assetPath()`: they stay same origin, so the canvas is never tainted and the asset CDN needs no CORS setup.
 
 ## Quality and testing
 
@@ -118,7 +118,7 @@ End-to-end tests need to exercise the actual built application the way a real us
 
 Powers golden-path smoke tests per feature, checked-in specs mock the upstream data call for determinism, while manual verification passes deliberately hit the live API instead.
 
-It also captures the Resources hub's community site screenshots (`scripts/capture-community-previews.mjs`), since the browser was already installed. Most of those sites publish no usable link-preview image, so capturing our own at one fixed size is the only way to get consistent previews. Images are stored as JPEG and `next/image` serves them as resized WebP, so no image library like `sharp` is needed as a direct dependency.
+It also captures the Resources hub's community site screenshots (`scripts/capture-community-previews.mjs`), since the browser was already installed. Most of those sites publish no usable link-preview image, so capturing our own at one fixed size is the only way to get consistent previews. Images are stored as JPEG and served as they are (see Images in Architecture), so no image library like `sharp` is needed as a direct dependency.
 
 ### GitHub Actions CI (planned, not yet added)
 

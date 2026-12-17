@@ -31,17 +31,17 @@ export interface SeasonalModifier {
   points: number;
   /** One entry per bullet on BSG's card. */
   effects: readonly string[];
-  /** Icon path under `public/`. */
+  /**
+   * Icon path under `public/`. Use it as is, never through `assetPath()`:
+   * the PNG export draws these on a canvas, which the browser blocks from
+   * being saved once it holds an image from another origin like the CDN.
+   */
   icon: string;
   /** True when it also existed in Season 1 (its icon comes from tarkov.dev). */
   returning: boolean;
 }
 
-/**
- * The size modifier icons are shown at, in CSS pixels. The PNG export asks
- * Next's image optimizer for this same size, so on 2x screens it reuses
- * the icons the page already loaded.
- */
+/** The size modifier icons are shown at, in CSS pixels. */
 export const MODIFIER_ICON_SIZE = 48;
 
 function icon(id: string, returning: boolean): string {

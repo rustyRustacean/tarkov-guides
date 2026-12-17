@@ -1,7 +1,6 @@
 import { Check, TriangleAlert } from "lucide-react";
 import Image from "next/image";
 
-import { assetPath } from "@/shared/lib/asset-cdn";
 import { cn } from "@/shared/ui/lib/cn";
 
 import { MODIFIER_ICON_SIZE, type SeasonalModifier } from "../data/seasonal-modifiers";
@@ -57,7 +56,7 @@ export function ModifierCard({
   const body = (
     <>
       <Image
-        src={assetPath(modifier.icon)}
+        src={modifier.icon}
         alt=""
         width={MODIFIER_ICON_SIZE}
         height={MODIFIER_ICON_SIZE}

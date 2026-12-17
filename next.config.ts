@@ -99,6 +99,13 @@ const SECURITY_HEADERS = [
 const nextConfig: NextConfig = {
   devIndicators: false,
   images: {
+    /**
+     * Images are served as they are, never through Vercel's optimizer: the
+     * Hobby plan allows 5,000 transformations a month, and past that every
+     * new size answers 402 and shows as a broken image (it ran out in
+     * December 2026). Save images at the size they're shown.
+     */
+    unoptimized: true,
     remotePatterns: assetCdnHostname ? [{ protocol: "https", hostname: assetCdnHostname }] : [],
   },
   /**
