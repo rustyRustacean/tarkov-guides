@@ -28,7 +28,7 @@ $ErrorActionPreference = 'Stop'
 # Recomputed by scripts/build-companion-zip.ps1 from the real companion.ps1
 # every time it changes - don't hand-edit this, it will just be overwritten
 # and, worse, will fail every future install until the next rebuild.
-$EXPECTED_COMPANION_SHA256 = '178185DCBBD5D7172DED007BAC65199251B1FBC2A5862F51785DD661C26229F8'
+$EXPECTED_COMPANION_SHA256 = 'D7E8AC646BF82235AB6D238C460CA6288307C9560548B67232D6F5084EA9DA70'
 
 $source = Join-Path $PSScriptRoot 'companion.ps1'
 $installDir = Join-Path $env:LOCALAPPDATA 'MasterTarkov-Companion'

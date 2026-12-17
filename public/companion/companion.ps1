@@ -47,7 +47,7 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Off
 
 $APP_NAME = 'MasterTarkov-Companion'
-$COMPANION_VERSION = '2.9.1'
+$COMPANION_VERSION = '2.9.2'
 $PROTOCOL = 'masttarkov'
 
 $BIND_HOST = '127.0.0.1'
@@ -263,9 +263,17 @@ $INSTALL_SUBPATHS = @(
     'Battlestate Games\Escape from Tarkov\Logs',
     'Battlestate Games\EFT\Logs',
     'Escape from Tarkov\Logs',
-    'EFT\Logs'
+    'EFT\Logs',
+    # The Steam release keeps the game, and its Logs folder, one level deeper
+    # in a "build" folder. These two cover Steam's own folder (under Program
+    # Files (x86)) and an extra Steam library at a drive root.
+    'Steam\steamapps\common\Escape from Tarkov\build\Logs',
+    'SteamLibrary\steamapps\common\Escape from Tarkov\build\Logs'
 )
 $LIBRARY_PARENTS = @('', 'Games', 'Program Files', 'Program Files (x86)')
+
+# EFT's app id on Steam, used to find its install record in each Steam library.
+$STEAM_APP_ID = '3932890'
 
 function Read-CachedRoot {
     try {
@@ -302,6 +310,67 @@ function Get-RegistryInstallDirs {
     return $found
 }
 
+# Every Steam library folder on this machine (read-only). Steam's own folder
+# comes from the registry, and libraryfolders.vdf inside it lists the others,
+# so a library on any drive is found without scanning.
+function Get-SteamLibraryDirs {
+    $roots = @()
+    foreach ($pair in @(
+            @('HKCU:\Software\Valve\Steam', 'SteamPath'),
+            @('HKLM:\Software\WOW6432Node\Valve\Steam', 'InstallPath'),
+            @('HKLM:\Software\Valve\Steam', 'InstallPath'))) {
+        try {
+            $value = (Get-ItemProperty -LiteralPath $pair[0] -Name $pair[1] -ErrorAction Stop).($pair[1])
+            if ($value) { $roots += ($value -replace '/', '\') }
+        } catch { }
+    }
+    $libraries = @()
+    foreach ($root in $roots) {
+        $libraries += $root
+        try {
+            $vdf = [IO.Path]::Combine($root, 'steamapps\libraryfolders.vdf')
+            $text = Get-Content -LiteralPath $vdf -Raw -ErrorAction Stop
+            foreach ($m in [regex]::Matches($text, '"path"\s+"(?<p>[^"]+)"')) {
+                $libraries += ($m.Groups['p'].Value -replace '\\\\', '\')
+            }
+        } catch { }
+    }
+    # Paths differ only in case between the registry and the vdf, so compare
+    # without case. A library on a drive that is not plugged in is skipped.
+    $seen = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+    $unique = @()
+    foreach ($library in $libraries) {
+        if (-not $library) { continue }
+        $key = $library.TrimEnd('\')
+        if (-not $seen.Add($key)) { continue }
+        if (Test-Path -LiteralPath $key -PathType Container) { $unique += $key }
+    }
+    return $unique
+}
+
+# Candidate Logs folders for a Steam install of EFT in the given libraries.
+# The folder name under steamapps\common comes from the game's install record
+# (appmanifest) when there is one. Both build\Logs (the Steam layout) and
+# Logs are returned, in that order.
+function Get-SteamLogDirs([string[]]$Libraries) {
+    $found = @()
+    foreach ($library in $Libraries) {
+        if (-not $library) { continue }
+        $installDir = 'Escape from Tarkov'
+        try {
+            $manifest = [IO.Path]::Combine($library, "steamapps\appmanifest_$STEAM_APP_ID.acf")
+            $text = Get-Content -LiteralPath $manifest -Raw -ErrorAction Stop
+            $m = [regex]::Match($text, '"installdir"\s+"(?<d>[^"]+)"')
+            if ($m.Success) { $installDir = $m.Groups['d'].Value }
+        } catch { }
+        # Plain string joins: Join-Path throws for a drive that does not exist.
+        $game = [IO.Path]::Combine($library, 'steamapps\common', $installDir)
+        $found += [IO.Path]::Combine($game, 'build\Logs')
+        $found += [IO.Path]::Combine($game, 'Logs')
+    }
+    return $found
+}
+
 function Find-LogRoot {
     # 1. Explicit override.
     if ($env:MTC_LOG_ROOT -and (Test-Path -LiteralPath $env:MTC_LOG_ROOT -PathType Container)) {
@@ -314,7 +383,11 @@ function Find-LogRoot {
     foreach ($cand in Get-RegistryInstallDirs) {
         if (Test-Path -LiteralPath $cand -PathType Container) { Save-CachedRoot $cand; return $cand }
     }
-    # 4. Scan every drive for the known install layouts.
+    # 4. Steam libraries (the Steam release).
+    foreach ($cand in Get-SteamLogDirs (Get-SteamLibraryDirs)) {
+        if (Test-Path -LiteralPath $cand -PathType Container) { Save-CachedRoot $cand; return $cand }
+    }
+    # 5. Scan every drive for the known install layouts.
     foreach ($letter in [char[]]'CDEFGHIJKLMNOPQRSTUVWXYZ') {
         $drive = "${letter}:\"
         if (-not (Test-Path -LiteralPath $drive)) { continue }
