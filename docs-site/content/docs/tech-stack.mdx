@@ -118,7 +118,7 @@ End-to-end tests need to exercise the actual built application the way a real us
 
 Powers golden-path smoke tests per feature, checked-in specs mock the upstream data call for determinism, while manual verification passes deliberately hit the live API instead.
 
-It also captures the Resources hub's community site screenshots (`scripts/capture-community-previews.mjs`), since the browser was already installed. Most of those sites publish no usable link-preview image, so capturing our own at one fixed size is the only way to get consistent previews. Images are stored as JPEG and `next/image` serves them as resized WebP, so no image library like `sharp` is needed as a direct dependency.
+It also captures the Resources hub's community site screenshots (`scripts/capture-community-previews.mjs`), since the browser was already installed. Most of those sites publish no usable link-preview image, so capturing our own at one fixed size is the only way to get consistent previews. Images are stored as JPEG and `next/image` serves them as resized WebP, so no image library like `sharp` is needed as a direct dependency. Vercel keeps each optimized copy for 31 days (`images.minimumCacheTTL`), since the Hobby plan includes only 5,000 image transformations a month.
 
 ### GitHub Actions CI (planned, not yet added)
 

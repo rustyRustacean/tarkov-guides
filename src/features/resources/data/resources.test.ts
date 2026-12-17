@@ -1,4 +1,5 @@
-import { existsSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
@@ -66,6 +67,16 @@ describe("COMMUNITY_PREVIEWS", () => {
     }
   });
 
+  it("versions each image by a hash of the file, so a new capture gets a new CDN URL", () => {
+    for (const [id, preview] of Object.entries(COMMUNITY_PREVIEWS)) {
+      const bytes = readFileSync(join(process.cwd(), "public", preview.src));
+      // Re-run scripts/capture-community-previews.mjs instead of replacing an image by hand.
+      expect(preview.version, id).toBe(
+        createHash("sha256").update(bytes).digest("hex").slice(0, 12),
+      );
+    }
+  });
+
   it("only marks pages of two or more screens as scrollable", () => {
     for (const preview of Object.values(COMMUNITY_PREVIEWS)) {
       expect(preview.scroll).toBe(preview.height >= 1600);
@@ -75,7 +86,7 @@ describe("COMMUNITY_PREVIEWS", () => {
 
 describe("latestCaptureMonth", () => {
   it("returns the newest month, or null with no previews", () => {
-    const base = { url: "", src: "", width: 1, height: 1, scroll: false };
+    const base = { url: "", src: "", width: 1, height: 1, scroll: false, version: "" };
     expect(
       latestCaptureMonth({
         a: { ...base, capturedAt: "2026-10-30" },
