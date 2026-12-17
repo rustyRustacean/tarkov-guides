@@ -1,9 +1,3 @@
-import { getImageProps } from "next/image";
-
-import { assetPath } from "@/shared/lib/asset-cdn";
-
-import { MODIFIER_ICON_SIZE } from "../data/seasonal-modifiers";
-
 import {
   CanvasBlockedError,
   drawPlanImage,
@@ -35,24 +29,12 @@ function readFonts(): PlanImageFonts {
 }
 
 /**
- * The icon's URL through Next's image optimizer, the same one the page's
- * cards use. It's same origin, so drawing it never taints the canvas (no
- * CORS on the asset CDN needed). This is the 2x size, right for a canvas
- * drawn at 2x: on a 2x screen the page already loaded it, and a 1x screen
- * fetches it once.
+ * Loads an icon from the same URL the page's cards use. It's same origin,
+ * so drawing it never taints the canvas (no CORS on the asset CDN needed).
  */
-function iconUrl(icon: string): string {
-  return getImageProps({
-    src: assetPath(icon),
-    alt: "",
-    width: MODIFIER_ICON_SIZE,
-    height: MODIFIER_ICON_SIZE,
-  }).props.src;
-}
-
 async function loadIcon(icon: string): Promise<[string, PlanImageIcon] | null> {
   const image = new Image();
-  image.src = iconUrl(icon);
+  image.src = icon;
   try {
     await image.decode();
   } catch {

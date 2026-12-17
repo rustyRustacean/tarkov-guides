@@ -57,7 +57,7 @@ export const BEGINNER_ITEMS: readonly BeginnerItemCategory[] = [
   },
   {
     category: "Early trader quests",
-    why: "LL1–2 tasks ask for these on repeat · save one copy of each FIR",
+    why: "LL1 and LL2 tasks ask for these on repeat · save one copy of each FIR",
     items: [
       { short: "LEDX", nameLike: "ledx" },
       { short: "Salewa", nameLike: "salewa" },

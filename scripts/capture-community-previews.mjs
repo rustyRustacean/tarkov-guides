@@ -10,8 +10,8 @@
 // Playwright's Chromium (already installed for the e2e tests). Afterwards,
 // upload the new JPEGs to the R2 asset CDN under the same names BEFORE you
 // push: each card's CDN URL carries a hash of its image (`version`), and
-// the first visit to a new URL, even on a Preview deployment, fixes what
-// Vercel's optimizer caches for it for 31 days (images.minimumCacheTTL).
+// a browser may keep whatever that URL returns first, even on a Preview
+// deployment.
 //
 // A page counts as long enough to scroll when it's at least two screens
 // tall; shorter pages get a single-screen still. Tall pages are cut at four

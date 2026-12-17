@@ -16,7 +16,7 @@ export interface CommunityPreview {
   scroll: boolean;
   /** `YYYY-MM-DD`. */
   capturedAt: string;
-  /** The first 12 hex characters of the image file's SHA-256. The card puts it in the CDN URL, so a new capture gets a new optimized image instead of the 31 day cached one. */
+  /** The first 12 hex characters of the image file's SHA-256. The card puts it in the CDN URL, so a new capture shows instead of a browser's cached copy of the old one. */
   version: string;
 }
 

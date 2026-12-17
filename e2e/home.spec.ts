@@ -7,6 +7,9 @@ test("homepage loads without console errors", async ({ page }) => {
       consoleErrors.push(msg.text());
     }
   });
+  page.on("pageerror", (error) => {
+    consoleErrors.push(error.message);
+  });
 
   await page.goto("/");
 
@@ -19,7 +22,17 @@ test("hero animation canvas renders", async ({ page }) => {
   await expect(page.locator("canvas")).toBeVisible();
 });
 
-test("primary hero CTA navigates to the Progress Tracker", async ({ page }) => {
+test("hero CTA opens the PvP Guide", async ({ page }) => {
+  await page.goto("/");
+
+  // `exact`: the PvP Guide feature card further down reads "Open PvP Guide →".
+  await page.getByRole("link", { name: "Open PvP Guide", exact: true }).click();
+
+  await expect(page).toHaveURL(/\/pvp-guide$/);
+  await expect(page.getByRole("heading", { name: "PvP Movement Mastery" })).toBeVisible();
+});
+
+test("Progress Tracker feature card links to the Progress Tracker", async ({ page }) => {
   await page.goto("/");
 
   await page.getByRole("link", { name: "Open Progress Tracker →", exact: true }).click();
@@ -28,12 +41,12 @@ test("primary hero CTA navigates to the Progress Tracker", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Progress Tracker", level: 1 })).toBeVisible();
 });
 
-// Disabled 2026-08-02 per user request - the three coming-soon cards
+// Disabled 2026-08-02 per user request: the three coming-soon cards
 // themselves are commented out in `src/app/page.tsx` (see
 // `COMING_SOON_FEATURES`' doc comment there), and `src/app/page.test.tsx`'s
 // unit-test equivalent was already commented out alongside them. This e2e
 // spec wasn't updated at the time, so it kept failing (expects 3 buttons,
-// finds 0) - commented out to match, not deleted, so it's easy to restore
+// finds 0). Commented out to match, not deleted, so it's easy to restore
 // whenever the coming-soon cards come back.
 // test("coming-soon feature cards are inert, not links", async ({ page }) => {
 //   await page.goto("/");

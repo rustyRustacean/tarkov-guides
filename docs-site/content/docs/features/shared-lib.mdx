@@ -32,6 +32,8 @@ The live tarkov.dev data layer. Originally a GraphQL client (`TARKOV_GQL_QUERY`,
 
 The generic localStorage-backed persistence mechanism Progress Tracker and Maps both build their store sync on: `types.ts`'s `PersistenceAdapter<TSnapshot>`, `create-local-storage-adapter.ts`'s factory, `use-hydrate-from-local-storage.ts` (mount-time hydrate), and `use-store-persistence-sync.ts` (debounced write, flush on visibility/pagehide, cross-tab sync). Generalized from two near-identical hand-rolled copies; consolidating also fixed a real bug where Maps had no cross-tab listener, so two tabs could silently overwrite each other's annotations.
 
+`local-storage-value.ts` is the small sibling for single values that aren't a store snapshot: `useStoredValue(key)`, `writeStoredValue`, `readStoredValue` and `removeStoredValuesWithPrefix`, with an in-memory copy when storage is blocked and a `storage` listener (a `null` key from another tab's `clear()` drops every cached copy). It backs the Resources tools' saved choices and the Progress Tracker's per-character keys (`profile-storage.ts`).
+
 ## What was left behind
 
 `refreshData.js`'s manual localStorage cache is replaced by React Query plus `@tanstack/react-query-persist-client`, not ported as code. `tarkovData.js`'s UI-shape renames and valuables-map logic weren't ported; they're later feature concerns.

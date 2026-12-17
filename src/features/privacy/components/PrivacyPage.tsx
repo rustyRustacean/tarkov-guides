@@ -36,9 +36,10 @@ const SECTIONS: PolicySection[] = [
       <div className="space-y-2">
         <p>
           Progress Tracker data (quests, stash items, hideout, Kappa progress) is saved to this
-          browser&apos;s own local storage. So are your theme choice and device-sync pairing
-          settings. None of it is sent to a server we control unless you explicitly export a backup
-          file yourself.
+          browser&apos;s own local storage. So are your theme choice, device-sync pairing settings,
+          and what you set in the Resources tools (Seasonal Modifier Planner picks, the Flea Fee
+          Calculator&apos;s Hideout Management level). None of it is sent to a server we control
+          unless you explicitly export a backup file yourself.
         </p>
         <p>Clearing your browser&apos;s site data for this domain deletes all of it.</p>
       </div>
@@ -185,7 +186,7 @@ export function PrivacyPage() {
           identify you. Here&apos;s exactly what happens to data on this site and where it goes, if
           anywhere.
         </p>
-        <p className="text-muted-foreground mt-2 text-sm">Last updated August 6, 2026.</p>
+        <p className="text-muted-foreground mt-2 text-sm">Last updated December 7, 2026.</p>
       </div>
 
       <div className="flex flex-col gap-4">

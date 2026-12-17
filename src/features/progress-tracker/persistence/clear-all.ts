@@ -4,6 +4,7 @@ import { COMPANION_PROFILE_MAP_KEY } from "@/features/companion/companion-config
 import { clearIdbQueryCache } from "@/shared/lib/persistence/idb-query-cache-storage";
 
 import { STORAGE_KEY } from "./local-storage-adapter";
+import { clearProfileStorage } from "./profile-storage";
 
 /**
  * Every browser key holding tracker profiles or their progress.
@@ -39,6 +40,9 @@ export function clearStoredProgress(): void {
       // Private mode or storage disabled: nothing was persisted to begin with.
     }
   }
+  // Per-character data other features keep outside the store (e.g. the
+  // Flea Fee Calculator's Hideout Management level) goes with the profiles.
+  clearProfileStorage();
   // The cached tarkov.dev responses, in IndexedDB. Not progress, but stale
   // task/item data is the other half of "my tasks look wrong", and it costs
   // one refetch to drop. Fire and forget, so this stays synchronous.
