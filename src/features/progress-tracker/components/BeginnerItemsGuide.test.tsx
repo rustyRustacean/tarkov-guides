@@ -74,7 +74,7 @@ describe("BeginnerItemsGuide", () => {
       expect(screen.getByText("LEDX Skin Transilluminator")).toBeInTheDocument();
     });
     expect(screen.getByRole("heading", { name: "Early trader quests" })).toBeInTheDocument();
-    expect(screen.getByText(/LL1–2 tasks ask for these on repeat/)).toBeInTheDocument();
+    expect(screen.getByText(/LL1 and LL2 tasks ask for these on repeat/)).toBeInTheDocument();
   });
 
   it("does not render a category with zero resolved items", async () => {

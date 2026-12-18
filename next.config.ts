@@ -48,8 +48,8 @@ if ((vercelEnv === "production" || vercelEnv === "preview") && !ASSET_CDN_URL) {
 /**
  * `assetPath()` appends `/images/...` to the origin as plain text, and the
  * image patterns below match paths from the root, so a trailing slash or a
- * path prefix (`https://cdn.example.com/`) would break every optimized
- * image. Only a bare `https://` origin is accepted.
+ * path prefix (`https://cdn.example.com/`) would give every asset a wrong
+ * URL. Only a bare `https://` origin is accepted.
  */
 if (ASSET_CDN_URL && !/^https:\/\/[^/?#]+$/.test(ASSET_CDN_URL)) {
   throw new Error(
@@ -58,11 +58,13 @@ if (ASSET_CDN_URL && !/^https:\/\/[^/?#]+$/.test(ASSET_CDN_URL)) {
 }
 
 /**
- * The CDN images `next/image` may optimize: anything under `/images/` with
- * no query string, plus each community screenshot at exactly its current
- * version (`assetPath(src, version)` in `CommunityPreviewCard`). Every
- * other path or query is refused, so nobody can spend the Hobby plan's
- * image transformations by requesting the same image under made-up URLs.
+ * The CDN images the optimizer may fetch. It is off (`unoptimized` below),
+ * so this is a safeguard for when it's ever turned back on: anything under
+ * `/images/` with no query string, plus each community screenshot at
+ * exactly its current version (`assetPath(src, version)` in
+ * `CommunityPreviewCard`). Every other path or query would be refused, so
+ * nobody could spend the Hobby plan's image transformations by requesting
+ * the same image under made-up URLs.
  */
 const imageRemotePatterns = assetCdnHostname
   ? [
@@ -152,18 +154,14 @@ const SECURITY_HEADERS = [
 const nextConfig: NextConfig = {
   devIndicators: false,
   images: {
-    remotePatterns: imageRemotePatterns,
     /**
-     * 31 days instead of Next 16's 4 hour default. The R2 CDN sends no
-     * `Cache-Control`, so this alone sets how long Vercel keeps each
-     * optimized copy, and at 4 hours crawler hits re-made the same few
-     * images all month (4,035 of the Hobby plan's 5,000 transformations,
-     * Nov 7 to Dec 7, 2026). There is no invalidation: an image replaced
-     * on R2 under the same name keeps its old optimized copy for up to 31
-     * days, so give a changed image a new filename or a version
-     * (`assetPath(src, version)`, as the community screenshots do).
+     * Images are served as they are, never through Vercel's optimizer: the
+     * Hobby plan allows 5,000 transformations a month, and past that every
+     * new size answers 402 and shows as a broken image (it ran out in
+     * December 2026). Save images at the size they're shown.
      */
-    minimumCacheTTL: 2678400,
+    unoptimized: true,
+    remotePatterns: imageRemotePatterns,
   },
   /**
    * The External Resources page became the community section of the

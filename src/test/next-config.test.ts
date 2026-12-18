@@ -9,10 +9,6 @@ describe("next.config", () => {
     vi.resetModules();
   });
 
-  it("keeps optimized images for 31 days", () => {
-    expect(nextConfig.images?.minimumCacheTTL).toBe(2678400);
-  });
-
   it("gives the asset folders' cache header only to files inside them, never to a page at the folder's path", async () => {
     const rules = (await nextConfig.headers?.()) ?? [];
     const assetSources = rules
@@ -40,7 +36,7 @@ describe("next.config", () => {
     expect(config.images?.remotePatterns).toEqual([]);
   });
 
-  it("lets the optimizer fetch only CDN images under /images/, unversioned or at a community screenshot's current version", async () => {
+  it("allows only CDN images under /images/, unversioned or at a community screenshot's current version", async () => {
     vi.stubEnv("VERCEL_ENV", "production");
     vi.stubEnv("NEXT_PUBLIC_ASSET_CDN_URL", "https://cdn.example.com");
     const { default: config } = await import("../../next.config");
