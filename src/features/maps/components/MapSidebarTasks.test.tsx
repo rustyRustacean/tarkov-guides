@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useProgressTrackerStore } from "@/features/progress-tracker/store";
@@ -215,6 +215,47 @@ describe("MapSidebarTasks", () => {
     expect(await screen.findByText("Specific Task")).toBeInTheDocument();
     expect(screen.getByText("Any Map Task")).toBeInTheDocument();
     expect(screen.getByText("any map")).toBeInTheDocument();
+  });
+
+  it("notes a map-specific task with no marker positions on this map, but not a positioned or any-map task", async () => {
+    activateProfile();
+    const unplaced = makeTask({ id: "unplaced", name: "Unplaced Task", map: mapRef("lighthouse") });
+    const placed = makeTask({
+      id: "placed",
+      name: "Placed Task",
+      map: mapRef("lighthouse"),
+      objectives: [
+        {
+          id: "obj-placed",
+          type: "mark",
+          description: "Mark the stash",
+          optional: false,
+          maps: [{ normalizedName: "lighthouse" }],
+          zones: [
+            { id: "z1", map: { normalizedName: "lighthouse" }, position: { x: 1, y: 2, z: 3 } },
+          ],
+        },
+      ],
+    });
+    const anyMap = makeTask({ id: "any", name: "Any Map Task" });
+    vi.mocked(fetchTarkovGameData).mockResolvedValue(
+      makeRawData({ tasks: [unplaced, placed, anyMap] }),
+    );
+    useProgressTrackerStore.getState().setTaskStatuses({
+      unplaced: { status: "inprog" },
+      placed: { status: "inprog" },
+      any: { status: "inprog" },
+    });
+
+    renderWithQueryClient(<MapSidebarTasks normalizedName="lighthouse" searchQuery="" />);
+
+    const note = /No map markers/;
+    const unplacedRow = (await screen.findByText("Unplaced Task")).closest("li");
+    expect(within(unplacedRow as HTMLElement).getByText(note)).toBeInTheDocument();
+    const placedRow = screen.getByText("Placed Task").closest("li");
+    expect(within(placedRow as HTMLElement).queryByText(note)).not.toBeInTheDocument();
+    const anyRow = screen.getByText("Any Map Task").closest("li");
+    expect(within(anyRow as HTMLElement).queryByText(note)).not.toBeInTheDocument();
   });
 
   it("search mode shows a match count and a go-to-map button for off-map results", async () => {

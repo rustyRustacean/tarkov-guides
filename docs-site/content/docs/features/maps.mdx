@@ -21,6 +21,10 @@ Rewritten clean using `react-leaflet` rather than re-wrapping vanilla Leaflet:
 
 Implemented and live at `/maps`, linked from the header nav and homepage feature grid. Map imagery (11 SVG plus 27 WebP, all 13 maps) ships under `public/maps/{svg,webp}/`; the SVGs are CC BY-NC-SA 4.0, noncommercial only. Every map opens on its Overview (`defaultVariantId`), which ships with the site and draws markers, so task, exit and spawn markers show without switching views; the view picked stays for the browser tab. Ice Breaker has no published SVG overview, so its default view renders from a bundled tile pyramid instead, plus a 2D WebP variant.
 
+## Quest markers
+
+A quest's markers come from tarkov.dev's `objectives[].zones[].position` (`getTaskMarkersForMap`, `src/features/maps/lib/task-markers.ts`): one marker per positioned zone on the open map. Many quests list a map but have no positions at all: most kill and survive quests, and new quests tarkov.dev hasn't placed yet. Their sidebar row would have a "display on map" box that draws nothing, so a row whose quest lists the open map but has no positioned zone there (`taskHasMarkersOnMap`, `map-sidebar-tasks.ts`) carries a muted "No map markers" line. Any-map quests don't get it.
+
 ## Boss strip per game mode
 
 The boss strip follows the site-wide game mode from the header's PvP / PvE / Seasonal switch; there is no separate mode control on the Maps page. Each mode has its own rosters in tarkov.dev, fetched as `maps` for `regular`, `pve` and `pvp-season` and joined onto each regular map as `bosses`, `bossesPve` and `bossesSeason` (`bossesForMode` in `src/features/maps/lib/boss-groups.ts` picks one, falling back to `bosses` if a mode failed to load). The differences are real: PvE adds AI PMCs (BEAR and USEC, shown as two pills) and raises several boss chances, and Seasonal adds Black Division to Woods, Shoreline, Streets and Ground Zero 21+ and replaces the Raiders on Labs with it. Only bosses are taken per mode: extracts are the same set in every mode and raid lengths only differ on variant entries the page doesn't show (checked 2026-11-07).

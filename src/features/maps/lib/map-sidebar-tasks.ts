@@ -15,6 +15,21 @@ export function taskRelevantToMap(task: NormalizedTask, normalizedName: string):
   return task.maps.length === 0 || task.maps.includes(normalizedName);
 }
 
+/**
+ * Whether any of the task's objectives has a zone with a real position on
+ * this map: the same test `getTaskMarkersForMap` (`task-markers.ts`) uses to
+ * draw a marker, so a row flagged "no markers" never has one on the map.
+ * False for tasks whose objectives carry no positions at all (most kill and
+ * survive quests), and for new quests tarkov.dev hasn't placed yet.
+ */
+export function taskHasMarkersOnMap(task: NormalizedTask, normalizedName: string): boolean {
+  return task.objectives.some((objective) =>
+    (objective.zones ?? []).some(
+      (zone) => zone.map?.normalizedName === normalizedName && zone.position !== null,
+    ),
+  );
+}
+
 function statusOf(progress: ProfileProgress, taskId: string): TaskStatus {
   return progress.taskStatus[taskId]?.status ?? "notstarted";
 }

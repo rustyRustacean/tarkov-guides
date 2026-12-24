@@ -6,11 +6,12 @@ import {
   firstOtherMap,
   getDefaultMapTasks,
   searchTasks,
+  taskHasMarkersOnMap,
   taskRelevantToMap,
 } from "./map-sidebar-tasks";
 
 import type { ProfileProgress, TaskStatus } from "@/features/progress-tracker/types";
-import type { NormalizedTask } from "@/shared/lib/tarkov-api/types";
+import type { NormalizedTask, RawTaskObjective, RawTaskZone } from "@/shared/lib/tarkov-api/types";
 
 function makeTask(overrides: Partial<NormalizedTask> = {}): NormalizedTask {
   return {
@@ -250,5 +251,46 @@ describe("firstOtherMap", () => {
 
   it("returns the first listed map when none match the current map", () => {
     expect(firstOtherMap(makeTask({ maps: ["woods", "customs"] }), "reserve")).toBe("woods");
+  });
+});
+
+describe("taskHasMarkersOnMap", () => {
+  function objectiveWithZones(zones?: readonly RawTaskZone[]): RawTaskObjective {
+    return {
+      id: "obj-1",
+      type: "mark",
+      description: "Mark the stash",
+      optional: false,
+      maps: [{ normalizedName: "lighthouse" }],
+      ...(zones ? { zones } : {}),
+    };
+  }
+
+  function zone(map: string | null, position: RawTaskZone["position"]): RawTaskZone {
+    return { id: "zone-1", map: map ? { normalizedName: map } : null, position };
+  }
+
+  const somewhere = { x: 1, y: 2, z: 3 };
+
+  it("is true when an objective has a positioned zone on this map", () => {
+    const task = makeTask({ objectives: [objectiveWithZones([zone("lighthouse", somewhere)])] });
+    expect(taskHasMarkersOnMap(task, "lighthouse")).toBe(true);
+  });
+
+  it("is false when no objective has zones", () => {
+    const task = makeTask({ objectives: [objectiveWithZones(), objectiveWithZones([])] });
+    expect(taskHasMarkersOnMap(task, "lighthouse")).toBe(false);
+  });
+
+  it("is false when the only zone is on another map", () => {
+    const task = makeTask({ objectives: [objectiveWithZones([zone("woods", somewhere)])] });
+    expect(taskHasMarkersOnMap(task, "lighthouse")).toBe(false);
+  });
+
+  it("is false when the zone on this map has no position, or no map", () => {
+    const task = makeTask({
+      objectives: [objectiveWithZones([zone("lighthouse", null), zone(null, somewhere)])],
+    });
+    expect(taskHasMarkersOnMap(task, "lighthouse")).toBe(false);
   });
 });

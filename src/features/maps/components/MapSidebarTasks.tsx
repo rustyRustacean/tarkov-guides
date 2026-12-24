@@ -13,7 +13,12 @@ import { useTarkovGameData } from "@/shared/lib/tarkov-api/use-tarkov-game-data"
 import { Badge } from "@/shared/ui/badge/Badge";
 import { Button } from "@/shared/ui/button/Button";
 
-import { firstOtherMap, getDefaultMapTasks, searchTasks } from "../lib/map-sidebar-tasks";
+import {
+  firstOtherMap,
+  getDefaultMapTasks,
+  searchTasks,
+  taskHasMarkersOnMap,
+} from "../lib/map-sidebar-tasks";
 import { isForcedTaskDisplay, shouldDisplayTaskOnMap } from "../lib/task-markers";
 import { useMapsStore } from "../store";
 
@@ -49,6 +54,8 @@ interface RowProps {
   traderColor: string;
   /** The map(s) this task is on, or "ANY MAP"; shown after the trader name. */
   mapText: string;
+  /** The task lists the open map but has no marker positions on it (tarkov.dev has none), so "display on map" draws nothing. */
+  noMarkers: boolean;
   goToMapLabel: string | null;
   onGoToMap: (() => void) | null;
   onOpen: () => void;
@@ -70,6 +77,7 @@ function TaskSidebarRow({
   traderName,
   traderColor,
   mapText,
+  noMarkers,
   goToMapLabel,
   onGoToMap,
   onOpen,
@@ -127,6 +135,11 @@ function TaskSidebarRow({
             </span>
             {mapText && <> · {mapText}</>}
           </div>
+          {noMarkers && (
+            <div className="text-muted-foreground mt-0.5 text-xs italic">
+              No map markers: tarkov.dev has no positions for this quest yet
+            </div>
+          )}
           {goToMapLabel && onGoToMap && (
             <button
               type="button"
@@ -257,6 +270,7 @@ export function MapSidebarTasks({ normalizedName, searchQuery }: Props) {
         traderName={task.trader.name.toUpperCase()}
         traderColor={getTraderOutlineColor(task.trader.name)}
         mapText={mapLabelFor(task, maps)}
+        noMarkers={task.maps.includes(normalizedName) && !taskHasMarkersOnMap(task, normalizedName)}
         goToMapLabel={otherMap ? displayMapName(otherMap, maps) : null}
         onGoToMap={
           otherMap
