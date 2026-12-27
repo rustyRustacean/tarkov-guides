@@ -290,7 +290,7 @@ export function SeasonalModifierPlanner() {
       ),
       // Without the protocol: shorter, and still opens when typed in.
       footer: shareAddress(),
-      note: `Values from BSG's Season ${String(MODIFIER_SEASON.number)} announcement, which may change before the season starts.`,
+      note: `Values from the in-game Season ${String(MODIFIER_SEASON.number)} character screens.`,
     };
     setMakingImage(true);
     renderPlanImage(input)
@@ -495,8 +495,8 @@ export function SeasonalModifierPlanner() {
 
         <div className="flex min-w-0 flex-col gap-8">
           <p className="text-muted-foreground text-sm">
-            Click a positive or negative modifier to pick it. Values are from BSG&apos;s Season 2
-            announcement and may change before the season starts.
+            Click a positive or negative modifier to pick it. Points and effects match the in-game
+            Season 2 character screens.
           </p>
 
           {SECTIONS.map((section) => (

@@ -13,9 +13,40 @@ import {
 const byId = new Map(SEASONAL_MODIFIERS.map((modifier) => [modifier.id, modifier]));
 
 describe("SEASONAL_MODIFIERS", () => {
-  it("matches BSG's Season 2 image: 6 global, 31 positive, 25 negative", () => {
+  it("matches the Season 2 lists: 6 global, 31 positive, 25 negative", () => {
     const count = (kind: string) => SEASONAL_MODIFIERS.filter((m) => m.kind === kind).length;
     expect([count("global"), count("positive"), count("negative")]).toEqual([6, 31, 25]);
+  });
+
+  // The values the in-game screen (1.4.0.0.49581) changed from the announcement.
+  it.each([
+    ["extrovert", 1],
+    ["deadline", 3],
+    ["exhaustion", 4],
+    ["personality-vacuum", 5],
+    ["cold-blooded", -2],
+    ["prodigy", -3],
+    ["peacekeepers-insurance", -3],
+  ])("uses the in-game points for %s", (id, points) => {
+    expect(byId.get(id)?.points).toBe(points);
+  });
+
+  it("uses the in-game wording where it changed", () => {
+    const effects = (id: string) => byId.get(id)?.effects.join(" ") ?? "";
+    expect(effects("introvert")).toContain("when playing solo in raids");
+    expect(effects("extrovert")).toContain("when playing solo in raids");
+    expect(effects("juice-time")).toContain("Russian Army Pineapple Juice");
+    expect(effects("refs-builders")).toContain("except the Stash");
+    expect(effects("safecracker")).toContain("40% chance");
+  });
+
+  it("lists each personal column cheapest first, like the in-game screen", () => {
+    for (const kind of ["positive", "negative"]) {
+      const sizes = SEASONAL_MODIFIERS.filter((m) => m.kind === kind).map((m) =>
+        Math.abs(m.points),
+      );
+      expect(sizes, kind).toEqual([...sizes].sort((a, b) => a - b));
+    }
   });
 
   it("uses unique ids", () => {
