@@ -251,6 +251,45 @@ describe("normalizeTask", () => {
     vi.resetModules();
   });
 
+  it("a zone override fills an objective only while upstream has no zones for it", async () => {
+    const overrideZone = {
+      id: "obj-empty-override-0",
+      map: { normalizedName: "lighthouse" },
+      position: { x: 1, y: 2, z: 3 },
+    };
+    vi.resetModules();
+    vi.doMock("./task-zone-overrides", () => ({
+      TASK_ZONE_OVERRIDES: {
+        "obj-empty": [overrideZone],
+        "obj-missing": [overrideZone],
+        "obj-upstream": [overrideZone],
+      },
+    }));
+    const { normalizeTask: normalizeTaskWithOverride } = await import("./normalize-task");
+
+    const upstreamZone = {
+      id: "upstream-zone",
+      map: { normalizedName: "lighthouse" },
+      position: { x: 9, y: 9, z: 9 },
+    };
+    const empty = makeObjective({ id: "obj-empty", type: "mark", zones: [] });
+    const missing = makeObjective({ id: "obj-missing", type: "mark" });
+    const upstream = makeObjective({ id: "obj-upstream", type: "mark", zones: [upstreamZone] });
+    const untouched = makeObjective({ id: "obj-other", type: "mark", zones: [] });
+
+    const [emptyResult, missingResult, upstreamResult, untouchedResult] = normalizeTaskWithOverride(
+      makeTask({ objectives: [empty, missing, upstream, untouched] }),
+    ).objectives;
+
+    expect(emptyResult?.zones).toEqual([overrideZone]);
+    expect(missingResult?.zones).toEqual([overrideZone]);
+    expect(upstreamResult).toBe(upstream);
+    expect(untouchedResult).toBe(untouched);
+
+    vi.doUnmock("./task-zone-overrides");
+    vi.resetModules();
+  });
+
   it("normalizes a fully-populated traderRequirements entry", () => {
     const task = makeTask({
       traderRequirements: [

@@ -1,8 +1,15 @@
 import { isQuestTool } from "../flea-market/item-predicates";
 
 import { TASK_CORRECTIONS_OVERRIDES } from "./task-corrections-overrides";
+import { TASK_ZONE_OVERRIDES } from "./task-zone-overrides";
 
-import type { NormalizedTask, RawTask, TaskItemRequirement, TraderRequirement } from "./types";
+import type {
+  NormalizedTask,
+  RawTask,
+  RawTaskObjective,
+  TaskItemRequirement,
+  TraderRequirement,
+} from "./types";
 
 /**
  * The only objective `type`s that represent a real "find/hoard this item,
@@ -104,6 +111,13 @@ function deriveTaskMaps(rawTask: RawTask): readonly string[] {
   return Array.from(maps);
 }
 
+/** Fills an objective's zones from `TASK_ZONE_OVERRIDES` while upstream has none; otherwise returns it unchanged. */
+function withZoneOverride(objective: RawTaskObjective): RawTaskObjective {
+  if (objective.zones && objective.zones.length > 0) return objective;
+  const zones = TASK_ZONE_OVERRIDES[objective.id];
+  return zones ? { ...objective, zones } : objective;
+}
+
 /** Normalizes one raw tarkov.dev task, deriving its deduped item requirements and map set. */
 export function normalizeTask(rawTask: RawTask): NormalizedTask {
   const correction = TASK_CORRECTIONS_OVERRIDES[rawTask.id];
@@ -131,7 +145,7 @@ export function normalizeTask(rawTask: RawTask): NormalizedTask {
         status: requirement.status,
       })),
     traderRequirements: deriveTraderRequirements(rawTask),
-    objectives: rawTask.objectives,
+    objectives: rawTask.objectives.map(withZoneOverride),
     failConditions: rawTask.failConditions,
     startRewards: rawTask.startRewards,
     finishRewards: rawTask.finishRewards,
